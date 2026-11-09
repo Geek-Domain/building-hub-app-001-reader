@@ -1,3 +1,5 @@
+import { isBuildingHub } from '@/services/buildingHub';
+import VoiceStudio from './VoiceStudio';
 import React, { useEffect, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
@@ -41,6 +43,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const { token, user } = useAuth();
   const hasPremium = isCustomTTSAllowed(token);
   const [showCustomServices, setShowCustomServices] = useState(false);
+  const [showVoiceStudio, setShowVoiceStudio] = useState(false);
   const [showVoices, setShowVoices] = useState(false);
   const [voiceLibrary, setVoiceLibrary] = useState<VoiceLibrary | null>(null);
   const [defaultVoiceName, setDefaultVoiceName] = useState<string | null>(null);
@@ -215,6 +218,8 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     setTtsHighlightGranularity(granularity);
   };
 
+  if (showVoiceStudio) return <VoiceStudio onBack={() => setShowVoiceStudio(false)} />;
+
   if (showVoices) {
     return (
       <div className='w-full'>
@@ -240,6 +245,14 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   return (
     <div className='my-4 w-full space-y-6'>
       <BoxedList title={_('Voices')} cardClassName='overflow-hidden'>
+        {isBuildingHub() && (
+          <NavigationRow
+            title={_('Voice Studio')}
+            status={_('Record, import and prepare your personal voice')}
+            onClick={() => setShowVoiceStudio(true)}
+            data-setting-id='settings.tts.voiceStudio'
+          />
+        )}
         <NavigationRow
           title={_('Voice Library')}
           status={`${getVoiceLanguageName(voiceLang)} · ${defaultVoiceName ?? _('Automatic')}`}

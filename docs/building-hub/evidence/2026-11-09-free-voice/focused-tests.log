@@ -1,0 +1,10 @@
+$ dotenv -e .env -e .env.test.local -- vitest --run src/__tests__/utils/building-hub-access.test.ts src/__tests__/services/personal-voice.test.ts src/__tests__/components/tts/TTSPlayerSheet.test.tsx src/__tests__/components/settings/TTSPanel.test.tsx src/__tests__/utils/customization-access.test.ts src/__tests__/services/tts-voice-library.test.ts
+
+ RUN  v4.1.12 /workspace/scratch/be6602156a0e/app-001-reader/apps/readest-app
+
+
+ Test Files  6 passed (6)
+      Tests  79 passed (79)
+   Start at  05:11:16
+   Duration  6.14s (transform 3.98s, setup 184ms, import 7.77s, tests 2.41s, environment 1.84s)
+

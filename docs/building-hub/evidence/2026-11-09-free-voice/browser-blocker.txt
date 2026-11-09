@@ -1,0 +1,3 @@
+Browser tests did not execute. Installed Chromium launch was denied by the runtime.
+[pid=48][err] [48:48:1109/050635.461614:FATAL:chrome/browser/process_singleton_posix.cc:297] Check failed: . socket() failed: Operation not permitted (1)
+No Android device/emulator/adb/SDK runner is available. No permissions were changed.

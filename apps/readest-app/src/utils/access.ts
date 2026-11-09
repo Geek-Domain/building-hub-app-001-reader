@@ -1,3 +1,4 @@
+import { isBuildingHub } from '@/services/buildingHub';
 import { jwtDecode } from 'jwt-decode';
 import { supabase } from '@/utils/supabase';
 import { UserPlan } from '@/types/quota';
@@ -78,7 +79,9 @@ export const CLOUD_SYNC_REQUIRES_PREMIUM = true;
  * is on; flipping the switch off ungates every plan.
  */
 export const isCloudSyncAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !CLOUD_SYNC_REQUIRES_PREMIUM || isCloudSyncInPlan(plan, customizationPurchased);
+  isBuildingHub() ||
+  !CLOUD_SYNC_REQUIRES_PREMIUM ||
+  isCloudSyncInPlan(plan, customizationPurchased);
 
 /**
  * Plans that include the offline TTS audio cache — pre-downloading a book's
@@ -101,7 +104,7 @@ export const isTTSCacheInPlan = (plan: UserPlan, customizationPurchased: boolean
 export const TTS_CACHE_REQUIRES_PREMIUM = true;
 
 export const isTTSCacheAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !TTS_CACHE_REQUIRES_PREMIUM || isTTSCacheInPlan(plan, customizationPurchased);
+  isBuildingHub() || !TTS_CACHE_REQUIRES_PREMIUM || isTTSCacheInPlan(plan, customizationPurchased);
 
 /**
  * Offline Audiobookshelf downloads — storing an ABS audiobook's tracks or an
@@ -120,7 +123,9 @@ export const isAbsOfflineInPlan = (plan: UserPlan, customizationPurchased: boole
 export const ABS_OFFLINE_REQUIRES_PREMIUM = true;
 
 export const isAbsOfflineAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !ABS_OFFLINE_REQUIRES_PREMIUM || isAbsOfflineInPlan(plan, customizationPurchased);
+  isBuildingHub() ||
+  !ABS_OFFLINE_REQUIRES_PREMIUM ||
+  isAbsOfflineInPlan(plan, customizationPurchased);
 
 /**
  * Master switch for the Anki paywall: sending words to AnkiDroid, importing a
@@ -131,7 +136,7 @@ export const isAbsOfflineAllowed = (plan: UserPlan, customizationPurchased: bool
 export const ANKI_REQUIRES_PREMIUM = true;
 
 export const isAnkiAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !ANKI_REQUIRES_PREMIUM || isCustomizationAllowed(plan, customizationPurchased);
+  isBuildingHub() || !ANKI_REQUIRES_PREMIUM || isCustomizationAllowed(plan, customizationPurchased);
 
 /**
  * Plans that include Nearby BookDrop device pairing — trusted devices whose
@@ -156,7 +161,9 @@ export const isNearbyPairingInPlan = (plan: UserPlan, customizationPurchased: bo
 export const NEARBY_PAIRING_REQUIRES_PREMIUM = true;
 
 export const isNearbyPairingAllowed = (plan: UserPlan, customizationPurchased: boolean): boolean =>
-  !NEARBY_PAIRING_REQUIRES_PREMIUM || isNearbyPairingInPlan(plan, customizationPurchased);
+  isBuildingHub() ||
+  !NEARBY_PAIRING_REQUIRES_PREMIUM ||
+  isNearbyPairingInPlan(plan, customizationPurchased);
 
 /**
  * Whether the account has bought the Full Customization unlock, as minted into
@@ -205,9 +212,10 @@ export const isCustomizationAllowed = (plan: UserPlan, customizationPurchased: b
  * a reader window never sees a premium user as free while the plan loads.
  */
 export const isCustomTranslatorAllowed = (token: string | null | undefined): boolean =>
-  token
+  isBuildingHub() ||
+  (token
     ? isCustomizationAllowed(getUserProfilePlan(token), getCustomizationPurchased(token))
-    : isSelfHosted();
+    : isSelfHosted());
 
 /**
  * Custom TTS services (the user's own OpenAI-compatible speech endpoint) are

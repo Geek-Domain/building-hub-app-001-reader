@@ -1,3 +1,4 @@
+import { isBuildingHub } from '@/services/buildingHub';
 import type { TTSWordBoundary } from '@/libs/edgeTTS';
 import { getReadestVoiceAPIBaseUrl } from '@/services/environment';
 import { getAccessToken, getSubscriptionPlan, isVoiceTierInPlan } from '@/utils/access';
@@ -123,6 +124,7 @@ export const fetchReadestVoicePreview = async (
   req: { text: string; voice: string; lang: string },
   signal: AbortSignal,
 ): Promise<ArrayBuffer> => {
+  if (isBuildingHub()) throw new Error('HOSTED_VOICE_UNAVAILABLE');
   previewClientId ??= crypto.randomUUID();
   const res = await fetchWithAuth(`${getReadestVoiceAPIBaseUrl()}/tts/readest/stream`, {
     method: 'POST',
@@ -200,6 +202,7 @@ export class ReadestVoiceProvider implements SpeechProvider {
 
   // BufferedTTSClient calls getAllVoices before init: both share one request.
   getAllVoices(): Promise<TTSVoice[]> {
+    if (isBuildingHub()) return Promise.resolve([]);
     this.#voices ??= this.#fetchVoices();
     return this.#voices;
   }
@@ -207,6 +210,7 @@ export class ReadestVoiceProvider implements SpeechProvider {
   // Available to every reader, on any plan: a voice the plan lacks is listed
   // disabled and gated only when it is picked or played.
   async init(): Promise<boolean> {
+    if (isBuildingHub()) return false;
     // A new session (or day) may have fresh quota.
     this.#quotaExhaustedAt = 0;
     this.#voices = null; // the next listing asks again (plan or catalog may change)
@@ -221,6 +225,7 @@ export class ReadestVoiceProvider implements SpeechProvider {
 
   // Boots a worker when the voice picker opens; once per provider.
   warmup(): void {
+    if (isBuildingHub()) return;
     if (this.#warmupFired) return;
     this.#warmupFired = true;
     fetchWithAuth(`${getReadestVoiceAPIBaseUrl()}/tts/readest`, {
@@ -235,6 +240,8 @@ export class ReadestVoiceProvider implements SpeechProvider {
     signal: AbortSignal,
     options?: PrefetchOptions,
   ): Promise<SpeechSynthesisResult> {
+    if (isBuildingHub())
+      return Promise.reject(new SpeechSynthesisFatalError('HOSTED_VOICE_UNAVAILABLE'));
     if (this.#quotaExhausted()) {
       this.#noticeQuota();
       return Promise.reject(new SpeechSynthesisFatalError(DAILY_QUOTA_EXCEEDED));
@@ -276,7 +283,7 @@ export class ReadestVoiceProvider implements SpeechProvider {
     signal: AbortSignal,
     options?: PrefetchOptions,
   ): void {
-    if (this.#quotaExhausted() || signal.aborted) return;
+    if (isBuildingHub() || this.#quotaExhausted() || signal.aborted) return;
     const background = lane === 'listen' && !!options?.background;
     const onDelivered = options?.onDelivered;
     for (const req of reqs) {
