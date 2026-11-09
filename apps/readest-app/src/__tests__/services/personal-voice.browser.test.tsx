@@ -52,7 +52,7 @@ it('imports, trims, previews, saves and deletes real local audio without a netwo
   expect(saved[0]!.excerpt.size).toBe(44 + 24000 * 10 * 2);
   expect(saved[0]!.start).toBe(2);
   expect(saved[0]!.end).toBe(12);
-  expect(screen.queryByText(/No cloning engine is installed/)).not.toBeNull();
+  expect(screen.queryByText(/Offline personal narration requires/)).not.toBeNull();
   fireEvent.click(screen.getByText('Delete'));
   expect(await listPersonalVoices()).toHaveLength(1);
   fireEvent.click(screen.getByText('Confirm deletion'));

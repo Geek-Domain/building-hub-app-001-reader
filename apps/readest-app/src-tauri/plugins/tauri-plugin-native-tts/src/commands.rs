@@ -221,3 +221,21 @@ pub(crate) async fn remove_listener<R: Runtime>(
     app.native_tts().remove_listener(&event, channel_id);
     Ok(())
 }
+
+#[command]
+pub(crate) async fn personal_voice<R: Runtime>(
+    app: AppHandle<R>,
+    payload: serde_json::Value,
+) -> Result<serde_json::Value> {
+    #[cfg(target_os = "android")]
+    {
+        tauri::async_runtime::spawn_blocking(move || app.native_tts().personal_voice(payload))
+            .await
+            .map_err(|error| crate::Error::NativeTTSError(error.to_string()))?
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, payload);
+        Err(crate::Error::NativeTTSError("PERSONAL_VOICE_UNSUPPORTED_DEVICE".into()))
+    }
+}

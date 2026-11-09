@@ -1,4 +1,5 @@
 const COMMANDS: &[&str] = &[
+    "personal_voice",
     "init",
     "speak",
     "stop",

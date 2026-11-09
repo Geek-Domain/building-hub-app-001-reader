@@ -18,6 +18,8 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
+        android:fullBackupContent="@xml/personal_voice_backup"
+        android:dataExtractionRules="@xml/personal_voice_extraction"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:largeHeap="true"

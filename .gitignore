@@ -62,3 +62,12 @@ apps/readest.koplugin/native/localsend-bin/target/
 
 # scripts/tauri.mjs parks the wry Cargo.lock here during a Linux CEF build
 /Cargo.lock.wry
+
+# Verified build/runtime downloads, never source or private samples
+.runtime/
+tools/personal-voice-jvm/.gradle/
+tools/personal-voice-jvm/build/
+apps/readest-app/src-tauri/plugins/tauri-plugin-native-tts/android/libs/*.aar
+apps/readest-app/src-tauri/plugins/tauri-plugin-native-tts/android/.sherpa/
+
+__pycache__/

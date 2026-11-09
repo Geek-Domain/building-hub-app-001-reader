@@ -4,10 +4,8 @@ import { useSettingsStore } from '@/store/settingsStore';
 import type { CustomTTSService } from '@/types/customTTS';
 import { getAccessToken } from '@/utils/access';
 import { NativeTTSClient } from './NativeTTSClient';
-import {
-  CUSTOM_TTS_PROVIDER_ID,
-  OpenAICompatibleSpeechProvider,
-} from './providers/openaiCompatible';
+import { CUSTOM_TTS_PROVIDER_ID } from './providers/openaiCompatible';
+import { UserSpeechProvider } from './providers/userSpeech';
 import { fetchReadestVoicePreview } from './providers/readest';
 import { asTTSController, ttsSessionManager } from './TTSSessionManager';
 
@@ -205,7 +203,7 @@ export const playVoicePreview = async (
   } else if (engine === READEST_TTS_ENGINE) {
     data = await fetchReadestVoicePreview({ text, voice: voiceId, lang }, signal);
   } else if (engine === CUSTOM_TTS_PROVIDER_ID) {
-    const provider = new OpenAICompatibleSpeechProvider(customServices, async () => true);
+    const provider = new UserSpeechProvider(customServices, async () => true);
     data = (await provider.synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)).audio;
   } else {
     throw new Error(`No preview for ${engine}`);

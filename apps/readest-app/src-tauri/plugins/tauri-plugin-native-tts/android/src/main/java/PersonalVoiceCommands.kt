@@ -1,0 +1,123 @@
+package com.readest.native_tts
+
+import android.app.Activity
+import android.os.Build
+import android.util.Base64
+import app.tauri.annotation.InvokeArg
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import org.json.JSONArray
+import java.net.URL
+import java.net.HttpURLConnection
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
+
+@InvokeArg
+class PersonalVoiceArgs {
+  var action:String="status"
+  var id:String=""
+  var name:String=""
+  var reference:String=""
+  var fingerprint:String=""
+  var text:String=""
+  var requestId:String=""
+}
+
+// Files are under Android's noBackupFilesDir, not shared storage or settings sync.
+class PersonalVoiceCommands(private val activity:Activity) {
+  private val root=java.io.File(activity.noBackupFilesDir,"building-hub-voice")
+  private val profiles=PersonalVoiceFiles(root)
+  private val models=PocketModelFiles(root)
+  private val synthesis=PocketSynthesis(models)
+  private val worker=Executors.newSingleThreadExecutor()
+  private val jobs=ConcurrentHashMap<String,AtomicBoolean>()
+  private val cancelledRequests=ConcurrentHashMap.newKeySet<String>()
+  private val supported get()=Build.VERSION.SDK_INT>=26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")
+  fun close() {
+    jobs.values.forEach{it.set(true)}
+    worker.execute{synthesis.close()}
+    worker.shutdown()
+  }
+  fun execute(invoke:Invoke) {
+    val args=invoke.parseArgs(PersonalVoiceArgs::class.java)
+    if(args.action=="cancel") {
+      if(args.requestId.length<=80) {
+        cancelledRequests.add(args.requestId);jobs[args.requestId]?.set(true)
+        if(cancelledRequests.size>256)cancelledRequests.firstOrNull()?.let{cancelledRequests.remove(it)}
+      }
+      invoke.resolve();return
+    }
+    if(args.action=="status") {
+      invoke.resolve(JSObject().apply{
+        put("supported",supported);put("installed",supported && models.installed())
+        put("modelBytes",PocketModelPin.BYTES);put("modelId","pocket-en-int8-20260126")
+        put("profiles",JSONArray(profiles.list().map{voice->JSObject().apply{
+          put("id",voice.id);put("name",voice.name);put("lang",voice.lang)
+          put("fingerprint",voice.fingerprint);put("ready",voice.ready)
+        }}))
+      });return
+    }
+    if(!supported){invoke.reject("PERSONAL_VOICE_UNSUPPORTED_DEVICE");return}
+    val id=args.requestId.ifEmpty{UUID.randomUUID().toString()}
+    require(id.length<=80){"INVALID_REQUEST_ID"}
+    val cancel=AtomicBoolean(cancelledRequests.remove(id))
+    if(jobs.putIfAbsent(id,cancel)!=null){invoke.reject("VOICE_REQUEST_EXISTS");return}
+    worker.execute {
+      try {
+        if(cancel.get())throw CancellationException()
+        when(args.action) {
+          "install"->{
+            if(!models.installed()) {
+              var url=URL(PocketModelPin.URL)
+              var connection:HttpURLConnection?=null
+              // Redirects remain HTTPS. Archive and extracted files must match the pin.
+              repeat(6){
+                if(connection==null) {
+                  val next=(url.openConnection() as HttpURLConnection).apply{
+                    connectTimeout=15000;readTimeout=15000;instanceFollowRedirects=false
+                  }
+                  if(next.responseCode in 300..399){
+                    val location=next.getHeaderField("Location")?:error("MODEL_DOWNLOAD_FAILED")
+                    val redirected=URL(url,location);check(redirected.protocol=="https"){"HTTPS_REQUIRED"}
+                    next.disconnect();url=redirected
+                  }else connection=next
+                }
+              }
+              val download=connection?:error("MODEL_REDIRECT_LIMIT")
+              try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
+                download.inputStream.use{models.install(it){cancel.get()}}
+              }finally{download.disconnect()}
+            }
+            models.verify();invoke.resolve()
+          }
+          "save"->{
+            require(args.reference.length<=960064){"INVALID_REFERENCE"}
+            profiles.save(args.id,args.name,Base64.decode(args.reference,Base64.DEFAULT));invoke.resolve()
+          }
+          "delete"->{synthesis.close();profiles.delete(args.id);invoke.resolve()}
+          "synthesize"->{
+            val profile=profiles.list().find{it.id==args.id && it.fingerprint==args.fingerprint}
+              ?:error("PROFILE_NOT_FOUND")
+            val reference=profiles.reference(profile.id).readBytes()
+            check(voiceSha(reference)==profile.fingerprint){"PROFILE_HASH_MISMATCH"}
+            val result=synthesis.synthesize(reference,args.text){cancel.get()}
+            profiles.markReady(profile.id)
+            invoke.resolve(JSObject().apply{
+              put("audio",Base64.encodeToString(result.wav,Base64.NO_WRAP))
+              put("elapsedMs",result.elapsedMs);put("firstAudioMs",result.firstAudioMs);put("durationMs",result.durationMs)
+            })
+          }
+          "release"->{synthesis.close();invoke.resolve()}
+          else->invoke.reject("UNKNOWN_VOICE_ACTION")
+        }
+      }catch(_:CancellationException){invoke.reject("VOICE_CANCELLED")}
+      catch(_:LinkageError){invoke.reject("VOICE_RUNTIME_UNAVAILABLE")}
+      catch(_:OutOfMemoryError){synthesis.close();invoke.reject("VOICE_MEMORY_LIMIT")}
+      catch(error:Exception){invoke.reject(error.message?.takeIf{it.matches(Regex("[A-Z0-9_]+"))}?:"PERSONAL_VOICE_FAILED")}
+      finally{jobs.remove(id,cancel);cancelledRequests.remove(id)}
+    }
+  }
+}

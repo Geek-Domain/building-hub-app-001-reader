@@ -218,7 +218,19 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     setTtsHighlightGranularity(granularity);
   };
 
-  if (showVoiceStudio) return <VoiceStudio onBack={() => setShowVoiceStudio(false)} />;
+  if (showVoiceStudio)
+    return (
+      <VoiceStudio
+        onBack={() => {
+          setShowVoiceStudio(false);
+          void loadVoiceLibrary({
+            appService,
+            customServices: getEnabledCustomTTSServices,
+            customAllowed: hasPremium,
+          }).then(setVoiceLibrary);
+        }}
+      />
+    );
 
   if (showVoices) {
     return (

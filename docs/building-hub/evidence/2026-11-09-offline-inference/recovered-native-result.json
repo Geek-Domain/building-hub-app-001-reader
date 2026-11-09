@@ -1,0 +1,10 @@
+{
+  "status": "RECOVERED_PRIOR_TEST_EVIDENCE",
+  "timestamp": "2026-11-09T04:55:38.774Z",
+  "tests": "5",
+  "failures": "0",
+  "errors": "0",
+  "skipped": "0",
+  "scope": "Linux JNI with a synthetic sine-wave reference. Not Android or personal identity validation.",
+  "stdout": "SYNTHETIC_REFERENCE_SMOKE elapsedMs=2487 firstAudioMs=2223 durationMs=2846"
+}

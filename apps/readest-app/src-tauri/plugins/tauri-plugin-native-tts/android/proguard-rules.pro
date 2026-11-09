@@ -19,3 +19,5 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# JNI accesses configuration fields by their stable upstream names.
+-keep class com.k2fsa.sherpa.onnx.** { *; }

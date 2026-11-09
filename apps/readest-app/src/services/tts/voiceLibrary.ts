@@ -1,10 +1,8 @@
 import type { AppService } from '@/types/system';
 import type { CustomTTSService } from '@/types/customTTS';
 import { EdgeSpeechProvider } from './providers/edge';
-import {
-  CUSTOM_TTS_PROVIDER_ID,
-  OpenAICompatibleSpeechProvider,
-} from './providers/openaiCompatible';
+import { CUSTOM_TTS_PROVIDER_ID } from './providers/openaiCompatible';
+import { UserSpeechProvider } from './providers/userSpeech';
 import { ReadestVoiceProvider } from './providers/readest';
 import { MULTILINGUAL_LANG, type TTSVoice, type TTSVoicesGroup } from './types';
 import { groupProviderVoices as group } from './voiceGroups';
@@ -33,7 +31,7 @@ export const loadVoiceLibrary = async ({
 }): Promise<VoiceLibrary> => {
   const edge = new EdgeSpeechProvider();
   const readest = new ReadestVoiceProvider();
-  const custom = new OpenAICompatibleSpeechProvider(customServices, async () => customAllowed);
+  const custom = new UserSpeechProvider(customServices, async () => customAllowed);
   const web = new WebSpeechClient();
   const native =
     appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp

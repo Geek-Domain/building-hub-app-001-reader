@@ -32,7 +32,16 @@ android {
     }
 }
 
+val personalVoiceRuntime = file(".sherpa")
+check(file(".sherpa/verified").takeIf { it.exists() }?.readText() ==
+    "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7") {
+    "Run python scripts/prepare-personal-voice.py from apps/readest-app before building Android"
+}
+android.sourceSets.getByName("main").jniLibs.srcDir(file(".sherpa/jniLibs"))
+
 dependencies {
+    implementation(files(file(".sherpa/classes.jar")))
+    implementation("org.apache.commons:commons-compress:1.28.0")
     implementation("androidx.media:media:1.7.1")
     implementation("androidx.media3:media3-exoplayer:1.3.1")
     implementation("androidx.core:core-ktx:1.12.0")

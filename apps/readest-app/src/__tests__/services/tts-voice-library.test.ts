@@ -40,6 +40,8 @@ vi.mock('@/services/tts/providers/openaiCompatible', () => ({
   CUSTOM_TTS_PROVIDER_ID: 'custom-tts',
   OpenAICompatibleSpeechProvider: class {
     label = 'Custom TTS';
+    init = async () => false;
+    groupVoices = () => [];
     getAllVoices = async () => [];
   },
 }));

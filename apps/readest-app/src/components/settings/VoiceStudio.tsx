@@ -1,3 +1,13 @@
+import {
+  getPersonalVoiceStatus,
+  personalVoiceCommand,
+  savePersonalNarrationReference,
+  personalVoiceId,
+  PersonalSpeechProvider,
+  type PersonalVoiceStatus,
+} from '@/services/tts/providers/personal';
+import { CUSTOM_TTS_PROVIDER_ID } from '@/services/tts/providers/openaiCompatible';
+import { TTSUtils } from '@/services/tts/TTSUtils';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
@@ -38,6 +48,12 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [native, setNative] = useState<PersonalVoiceStatus | null>(null);
+  const [generated, setGenerated] = useState<{ id: string; audio: Blob } | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const nativeRecording = useRef(false);
+  const nativeJob = useRef<string | null>(null);
+  const nativeAbort = useRef<AbortController | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -51,6 +67,9 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   };
   useEffect(() => {
     active.current = true;
+    void getPersonalVoiceStatus().then((status) => {
+      if (active.current) setNative(status);
+    });
     listPersonalVoices()
       .then((result) => {
         if (active.current) setVoices(result);
@@ -60,6 +79,13 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       });
     return () => {
       active.current = false;
+      nativeAbort.current?.abort();
+      if (nativeJob.current)
+        void personalVoiceCommand({ action: 'cancel', requestId: nativeJob.current }).catch(
+          () => {},
+        );
+      if (nativeRecording.current)
+        void personalVoiceCommand({ action: 'record_cancel' }).catch(() => {});
       generation.current++;
       recorder.current?.state === 'recording' && recorder.current.stop();
       stopResources();
@@ -97,6 +123,27 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
   };
   const record = async () => {
+    if (recording && nativeRecording.current) {
+      setBusy(true);
+      try {
+        const result = await personalVoiceCommand<{ audio: string; mime: string }>({
+          action: 'record_stop',
+        });
+        nativeRecording.current = false;
+        setRecording(false);
+        stopResources();
+        const bytes = Uint8Array.from(atob(result.audio), (c) => c.charCodeAt(0));
+        await load(new Blob([bytes], { type: result.mime }));
+      } catch {
+        setError(_('Recording failed. You can import a recording instead.'));
+      } finally {
+        nativeRecording.current = false;
+        setRecording(false);
+        stopResources();
+        setBusy(false);
+      }
+      return;
+    }
     if (recording) {
       recorder.current?.stop();
       return;
@@ -104,6 +151,43 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setError('');
     setBusy(true);
     try {
+      if (native?.supported) {
+        await personalVoiceCommand({ action: 'record_start' });
+        if (!active.current) {
+          await personalVoiceCommand({ action: 'record_cancel' });
+          return;
+        }
+        nativeRecording.current = true;
+        setElapsed(0);
+        setRecording(true);
+        const began = Date.now();
+        timer.current = setInterval(() => {
+          const seconds = Math.floor((Date.now() - began) / 1000);
+          setElapsed(seconds);
+          if (seconds >= 299 && nativeRecording.current) {
+            nativeRecording.current = false;
+            stopResources();
+            void personalVoiceCommand<{ audio: string; mime: string }>({ action: 'record_stop' })
+              .then((result) => {
+                if (active.current) {
+                  setRecording(false);
+                  void load(
+                    new Blob([Uint8Array.from(atob(result.audio), (c) => c.charCodeAt(0))], {
+                      type: result.mime,
+                    }),
+                  );
+                }
+              })
+              .catch(() => {
+                if (active.current) {
+                  setRecording(false);
+                  setError(_('Recording failed. You can import a recording instead.'));
+                }
+              });
+          }
+        }, 250);
+        return;
+      }
       const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (!active.current) {
         microphone.getTracks().forEach((track) => track.stop());
@@ -198,11 +282,77 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       setBusy(false);
     }
   };
+  const installModel = async () => {
+    const requestId = crypto.randomUUID();
+    nativeJob.current = requestId;
+    setBusy(true);
+    setError('');
+    try {
+      await personalVoiceCommand({ action: 'install', requestId });
+      if (active.current) setNative(await getPersonalVoiceStatus());
+    } catch {
+      if (active.current)
+        setError(
+          _(
+            'Model installation failed or was cancelled. Check storage and your connection, then try again.',
+          ),
+        );
+    } finally {
+      nativeJob.current = null;
+      if (active.current) setBusy(false);
+    }
+  };
+  const prepareNarration = async (voice: PersonalVoice) => {
+    setBusy(true);
+    setError('');
+    const abort = new AbortController();
+    nativeAbort.current = abort;
+    try {
+      await savePersonalNarrationReference(voice.id, voice.name, voice.excerpt);
+      const status = await getPersonalVoiceStatus();
+      const profile = status.profiles.find((p) => p.id === voice.id);
+      if (!profile) throw new Error('PROFILE_NOT_FOUND');
+      const result = await new PersonalSpeechProvider().synthesize(
+        {
+          lang: 'en',
+          voice: personalVoiceId(profile),
+          pitch: 1,
+          text: 'This is an offline preview of my personal narration voice.',
+        },
+        abort.signal,
+      );
+      if (active.current) {
+        setGenerated({ id: voice.id, audio: new Blob([result.audio], { type: 'audio/wav' }) });
+        setNative(await getPersonalVoiceStatus());
+      }
+    } catch {
+      if (active.current)
+        setError(
+          _(
+            'The voice preview could not be generated. Check that the model is installed and the recording contains clear English speech.',
+          ),
+        );
+    } finally {
+      nativeAbort.current = null;
+      if (active.current) setBusy(false);
+    }
+  };
+  const selectNarration = (id: string) => {
+    const profile = native?.profiles.find((p) => p.id === id && p.ready);
+    if (!profile) return;
+    TTSUtils.setDefaultVoice(CUSTOM_TTS_PROVIDER_ID, 'en', personalVoiceId(profile));
+    setSelected(id);
+  };
   const remove = async (id: string) => {
     setBusy(true);
     setError('');
     try {
+      if (native?.profiles.some((p) => p.id === id))
+        await personalVoiceCommand({ action: 'delete', id });
       await deletePersonalVoice(id);
+      if (generated?.id === id) setGenerated(null);
+      if (selected === id) setSelected(null);
+      setNative(await getPersonalVoiceStatus());
       setVoices(await listPersonalVoices());
       setDeleting(null);
     } catch {
@@ -231,9 +381,36 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           if (!busy && !recording) onBack();
         }}
       />
-      <div role='status' className='eink-bordered bg-base-200 rounded-lg p-4'>
-        {_(
-          'Personal voice narration needs a compatible offline engine and model. No cloning engine is installed in this build. Your saved recording is not yet a narration voice.',
+      <div role='status' className='eink-bordered bg-base-200 space-y-3 rounded-lg p-4'>
+        <p>
+          {native?.installed
+            ? _(
+                'The offline English voice model is installed. Generate a preview and listen before using your voice for narration.',
+              )
+            : native?.supported
+              ? _(
+                  'Install the free offline English voice model to turn your prepared recording into a narration voice. Recordings stay on this device.',
+                )
+              : _(
+                  'Offline personal narration requires the Android ARM64 build on Android 8 or newer. Recording preparation is available here.',
+                )}
+        </p>
+        {native?.supported && !native.installed && (
+          <button
+            type='button'
+            className='btn btn-contrast'
+            disabled={busy || recording}
+            onClick={() => void installModel()}
+          >
+            {_('Install offline voice model (94 MB)')}
+          </button>
+        )}
+        {native?.supported && (
+          <p>
+            {_(
+              'Pocket TTS by Kyutai, model CC BY 4.0. Sherpa ONNX runtime, Apache 2.0. Your own or authorised recordings only.',
+            )}
+          </p>
         )}
       </div>
       {error && (
@@ -352,8 +529,41 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <div key={voice.id} className='border-base-200 space-y-3 border-b p-4'>
             <h3 className='font-semibold'>{voice.name}</h3>
             <p>
-              {_('Prepared excerpt. Narration unavailable until an offline engine is connected.')}
+              {native?.profiles.some((p) => p.id === voice.id && p.ready)
+                ? _(
+                    'Your offline narration voice is ready to select. Listen to its generated preview first.',
+                  )
+                : _(
+                    'Prepared reference recording. Generate a narration preview after installing the offline model.',
+                  )}
             </p>
+            {native?.installed && (
+              <div className='space-y-2'>
+                <button
+                  type='button'
+                  className='btn eink-bordered'
+                  disabled={busy || recording}
+                  onClick={() => void prepareNarration(voice)}
+                >
+                  {_('Generate narration preview')}
+                </button>
+                {generated?.id === voice.id && (
+                  <LocalAudio audio={generated.audio} label={_('Generated narration preview')} />
+                )}
+                {native.profiles.some((p) => p.id === voice.id && p.ready) && (
+                  <button
+                    type='button'
+                    className='btn btn-contrast ms-2'
+                    disabled={busy || recording}
+                    onClick={() => selectNarration(voice.id)}
+                  >
+                    {selected === voice.id
+                      ? _('Selected for English narration')
+                      : _('Use for English narration')}
+                  </button>
+                )}
+              </div>
+            )}
             <LocalAudio audio={voice.excerpt} label={_('Saved voice excerpt')} />
             <details>
               <summary>{_('Original recording')}</summary>

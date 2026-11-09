@@ -45,6 +45,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
     macro_rules! handler {
         ($($extra:path),*) => {
             tauri::generate_handler![
+            commands::personal_voice,
             commands::init,
             commands::speak,
             commands::stop,

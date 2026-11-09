@@ -25,7 +25,9 @@ import { BufferedTTSClient } from './BufferedTTSClient';
 import { createBookTTSCacheStore } from './providers/bookCacheStore';
 import { CachingProvider } from './providers/cache';
 import { ReadestVoiceProvider } from './providers/readest';
-import { OpenAICompatibleSpeechProvider } from './providers/openaiCompatible';
+import { UserSpeechProvider } from './providers/userSpeech';
+import { isBuildingHub } from '@/services/buildingHub';
+import { isPersonalVoiceId } from './providers/personal';
 import type { CustomTTSService } from '@/types/customTTS';
 import { getAccessToken, isCustomTTSAllowed } from '@/utils/access';
 import { SectionTimeline, TimelineSentence } from './SectionTimeline';
@@ -323,9 +325,9 @@ export class TTSController extends EventTarget {
       this,
       appService,
     );
-    const customProvider = new OpenAICompatibleSpeechProvider(
+    const customProvider = new UserSpeechProvider(
       () => this.#customTTSServices(),
-      async () => isCustomTTSAllowed(await getAccessToken()),
+      async () => isBuildingHub() || isCustomTTSAllowed(await getAccessToken()),
     );
     this.ttsCustomClient = new BufferedTTSClient(
       cacheStore ? new CachingProvider(customProvider, cacheStore) : customProvider,
@@ -2350,6 +2352,10 @@ export class TTSController extends EventTarget {
   }
 
   async getVoices(lang: string) {
+    // Voice Studio may have added a native profile while this reader stayed open.
+    if (isBuildingHub() && (await withinEngineTimeout(this.ttsCustomClient.init(), false))) {
+      this.ttsCustomVoices = await withinEngineTimeout(this.ttsCustomClient.getAllVoices(), []);
+    }
     const ttsWebVoices = await this.ttsWebClient.getVoices(lang);
     const ttsEdgeVoices = await this.ttsEdgeClient.getVoices(lang);
     const ttsNativeVoices = (await this.ttsNativeClient?.getVoices(lang)) ?? [];
@@ -2386,6 +2392,14 @@ export class TTSController extends EventTarget {
   }
 
   async setVoice(voiceId: string, lang: string) {
+    if (isPersonalVoiceId(voiceId)) {
+      const ready = await withinEngineTimeout(this.ttsCustomClient.init(), false);
+      this.ttsCustomVoices = ready
+        ? await withinEngineTimeout(this.ttsCustomClient.getAllVoices(), [])
+        : [];
+      if (!this.ttsCustomVoices.some((voice) => voice.id === voiceId))
+        throw new Error('PERSONAL_VOICE_UNAVAILABLE');
+    }
     this.state = 'setvoice-paused';
     this.#withdrawPreloads();
 

@@ -1,6 +1,7 @@
 [default]
 description = "Default permissions for the plugin"
 permissions = [
+  "allow-personal-voice",
   "allow-init", 
   "allow-speak",
   "allow-stop",

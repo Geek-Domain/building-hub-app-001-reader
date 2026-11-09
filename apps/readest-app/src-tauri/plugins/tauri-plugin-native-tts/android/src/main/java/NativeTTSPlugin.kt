@@ -16,6 +16,10 @@ import android.graphics.BitmapFactory
 import androidx.core.content.ContextCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.PermissionState
+import app.tauri.annotation.PermissionCallback
+import android.media.MediaRecorder
+import android.util.Base64
 import app.tauri.annotation.Permission
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -136,7 +140,8 @@ class PlayoutControlArgs {
 
 @TauriPlugin(
   permissions = [
-    Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "postNotification")
+    Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "postNotification"),
+    Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "recordAudio")
   ]
 )
 class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
@@ -149,6 +154,76 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
         var NOTIFICATION_TEXT = "Ready to read aloud"
         var FOREGROUND_SERVICE_TITLE = "Read Aloud"
         var FOREGROUND_SERVICE_TEXT = "Ready to read aloud"
+    }
+
+    private val personalVoiceCommands by lazy { PersonalVoiceCommands(activity) }
+
+    private var personalRecorder: MediaRecorder? = null
+    private var personalRecording: File? = null
+
+    @Command
+    fun personal_voice(invoke: Invoke) {
+        val args = invoke.parseArgs(PersonalVoiceArgs::class.java)
+        when (args.action) {
+            "record_start" -> {
+                if (getPermissionState("recordAudio") != PermissionState.GRANTED) {
+                    requestPermissionForAlias("recordAudio", invoke, "personalVoicePermission")
+                } else startPersonalRecording(invoke)
+            }
+            "record_stop" -> finishPersonalRecording(invoke)
+            "record_cancel" -> { cancelPersonalRecording(); invoke.resolve() }
+            else -> personalVoiceCommands.execute(invoke)
+        }
+    }
+
+    @PermissionCallback
+    fun personalVoicePermission(invoke: Invoke) {
+        if (getPermissionState("recordAudio") == PermissionState.GRANTED) startPersonalRecording(invoke)
+        else invoke.reject("MICROPHONE_PERMISSION_DENIED")
+    }
+
+    private fun startPersonalRecording(invoke: Invoke) {
+        if (personalRecording != null) { invoke.reject("RECORDING_ALREADY_ACTIVE"); return }
+        try {
+            val file = File.createTempFile("voice-recording-", ".m4a", activity.noBackupFilesDir)
+            personalRecording = file
+            val recorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(activity) else MediaRecorder()
+            personalRecorder = recorder
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioSamplingRate(24000)
+            recorder.setAudioChannels(1)
+            recorder.setAudioEncodingBitRate(96000)
+            recorder.setOutputFile(file.absolutePath)
+            recorder.setMaxDuration(299000)
+            recorder.setMaxFileSize(16L * 1024 * 1024)
+            recorder.setOnInfoListener { _, what, _ ->
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED ||
+                    what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
+                    runCatching { recorder.stop() }; recorder.release(); personalRecorder = null
+                }
+            }
+            recorder.prepare(); recorder.start(); invoke.resolve()
+        } catch (_: Exception) { cancelPersonalRecording(); invoke.reject("MICROPHONE_RECORDING_FAILED") }
+    }
+    private fun finishPersonalRecording(invoke: Invoke) {
+        try {
+            personalRecorder?.let { it.setOnInfoListener(null); it.stop(); it.release() }
+            personalRecorder = null
+            val file = personalRecording ?: error("RECORDING_NOT_ACTIVE")
+            check(file.length() in 1..(16L * 1024 * 1024))
+            invoke.resolve(JSObject().apply {
+                put("audio", Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
+                put("mime", "audio/mp4")
+            })
+        } catch (_: Exception) { invoke.reject("MICROPHONE_RECORDING_FAILED") }
+        finally { cancelPersonalRecording() }
+    }
+    private fun cancelPersonalRecording() {
+        personalRecorder?.let { runCatching { it.setOnInfoListener(null); it.stop() }; it.release() }
+        personalRecorder = null
+        personalRecording?.delete(); personalRecording = null
     }
 
     private var textToSpeech: TextToSpeech? = null
@@ -898,6 +973,8 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
 
     fun destroy() {
         try {
+            cancelPersonalRecording()
+            personalVoiceCommands.close()
             cancelIdleTimer()
 
             MediaPlaybackService.requestDeactivation()
