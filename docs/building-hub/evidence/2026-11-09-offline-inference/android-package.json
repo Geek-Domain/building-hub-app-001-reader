@@ -1,0 +1,62 @@
+{
+  "scope": "internal debug APK, not device/release accepted",
+  "sourceCommit": "d70d51ad18addac682f7cc361de52bfe471578c1 plus missing launcher background resource",
+  "apkBytes": 724363320,
+  "apkSHA256": "cf6effdf4fce9f1e9d51db4ab93a9f9b0b55ec8f7ee3a5280b97d51348969c4b",
+  "package": "com.bilingify.readest",
+  "versionCode": 12020,
+  "versionName": "0.12.20",
+  "minSDK": 26,
+  "targetSDK": 36,
+  "ABI": "arm64-v8a",
+  "ZIPIntegrity": "passed",
+  "zipalign16KiB": "passed",
+  "signatureVerification": "v2 passed",
+  "certificateSHA256": "a6491e9041124ce07c8b8c0f6f041069bc4c7391248bc5a485cf3f7773e8673b",
+  "baselineCertificateSHA256": "410e384af0d7f8e9f0db1ee47044d90ce4df037a1ed06cfa8c5a58f1a7880bd4",
+  "inPlaceUpdateCompatible": false,
+  "microphonePermission": "present in merged manifest",
+  "webViewBackupRules": "present in manifest and compiled resources",
+  "nativeLibraries": {
+    "lib/arm64-v8a/libonnxruntime.so": {
+      "bytes": 22249560,
+      "minLoadAlignment": 16384,
+      "matchesPinnedAAR": true
+    },
+    "lib/arm64-v8a/libreadestlib.so": {
+      "bytes": 677548384,
+      "minLoadAlignment": 16384
+    },
+    "lib/arm64-v8a/libsentry-android.so": {
+      "bytes": 18280,
+      "minLoadAlignment": 16384
+    },
+    "lib/arm64-v8a/libsentry.so": {
+      "bytes": 773984,
+      "minLoadAlignment": 16384
+    },
+    "lib/arm64-v8a/libsherpa-onnx-c-api.so": {
+      "bytes": 4303136,
+      "minLoadAlignment": 16384,
+      "matchesPinnedAAR": true
+    },
+    "lib/arm64-v8a/libsherpa-onnx-cxx-api.so": {
+      "bytes": 272848,
+      "minLoadAlignment": 16384,
+      "matchesPinnedAAR": true
+    },
+    "lib/arm64-v8a/libsherpa-onnx-jni.so": {
+      "bytes": 4609320,
+      "minLoadAlignment": 16384,
+      "matchesPinnedAAR": true
+    }
+  },
+  "adbDevices": [],
+  "releaseAccepted": false,
+  "warnings": [
+    "debug symbols retained, large internal APK",
+    "certificate differs from installed baseline; do not uninstall/overwrite",
+    "device identity, expression, playback and privacy enforcement not tested"
+  ],
+  "additionalSourceSHA256": "0617089b13bab7d7ab2ac2356692dd768010e4e13ee1c85b26d14f8145304af4"
+}

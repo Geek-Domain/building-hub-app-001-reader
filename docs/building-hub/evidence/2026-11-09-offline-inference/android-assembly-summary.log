@@ -1,0 +1,7 @@
+Complete ARM64 debug Rust/Android Kotlin compilation and APK assembly passed.
+Initial wrapper network timeout resolved using hash-verified local Gradle archive.
+Missing SDKs 35/34 restored from official checksum-verified packages.
+AAPT missing ic_launcher_background error repaired by neutral colour resource.
+Final nested native rebuild completed in 6m 25s.
+APK ZIP integrity, v2 signature, 16 KiB ZIP/ELF alignment passed.
+ADB: no connected devices. Installation and runtime acceptance pending.

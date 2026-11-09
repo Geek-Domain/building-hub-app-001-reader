@@ -1,6 +1,6 @@
 # Personal narration implementation status, 9 November 2026
 
-## Implemented and compiled, device acceptance pending
+## Implemented, compiled and packaged; device acceptance pending
 
 The existing Readest React/TypeScript, Rust/Tauri and Kotlin foundation is retained.
 Voice Studio records through native Android MediaRecorder with a permission callback,
@@ -40,8 +40,10 @@ enabled. Engine installation is a user action, not a hidden startup download.
 
 ## Remaining acceptance gates
 
-Build/package the complete integrated APK and validate its manifest, ARM64 native
-libraries and signing without overwriting the user's installed app or library.
+The complete internal ARM64 debug APK builds and passes static manifest, native
+library, alignment and signature checks. Its signing certificate differs from the
+installed baseline, so it cannot be used as an in-place update. Resolve a stable
+owned signing/identity route without uninstalling the baseline or losing data.
 Test actual phone/tablet capture/import, backup rules, preview, profile selection,
 book narration, highlighting, seeking, interruption/resume and screen-off playback.
 Use two authorised speech references to assess identity and expressive delivery
@@ -50,5 +52,5 @@ No private recording has been supplied. No named-person voice, accent pack,
 expressive-transfer result or finished replacement APK is claimed.
 
 Browser audio/storage tests remain unexecuted because local Chromium launch was
-denied by the runtime's Unix socket policy. No Android emulator or physical device
-is connected. Compilation and synthetic native tests do not pass these gates.
+denied by the runtime's Unix socket policy. ADB now runs and reports no emulator or physical device
+connected. Compilation and synthetic native tests do not pass these gates.
