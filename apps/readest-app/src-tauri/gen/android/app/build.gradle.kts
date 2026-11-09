@@ -47,7 +47,15 @@ android {
                         ?.substringAfter("=")?.trim()?.trim('"', '\'')?.takeIf { it.isNotEmpty() }
                 }
             ?: ""
-        applicationId = "com.bilingify.readest"
+        // This is an explicitly opted-in, separately installed preview. Do not
+        // change the Kotlin namespace above: native classes still use it.
+        // Tauri's identifier overlay alone is insufficient because this
+        // checked-in Gradle applicationId otherwise overrides the APK identity.
+        applicationId = if (System.getenv("BUILDING_HUB_PREVIEW") == "1") {
+            "com.geekdomain.buildinghub.reader.preview"
+        } else {
+            "com.bilingify.readest"
+        }
         minSdk = 26
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
