@@ -236,6 +236,8 @@ pub(crate) async fn personal_voice<R: Runtime>(
     #[cfg(not(target_os = "android"))]
     {
         let _ = (app, payload);
-        Err(crate::Error::NativeTTSError("PERSONAL_VOICE_UNSUPPORTED_DEVICE".into()))
+        Err(crate::Error::NativeTTSError(
+            "PERSONAL_VOICE_UNSUPPORTED_DEVICE".into(),
+        ))
     }
 }

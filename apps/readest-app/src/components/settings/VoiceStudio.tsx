@@ -347,8 +347,7 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setBusy(true);
     setError('');
     try {
-      if (native?.profiles.some((p) => p.id === id))
-        await personalVoiceCommand({ action: 'delete', id });
+      if (native?.supported) await personalVoiceCommand({ action: 'delete', id });
       await deletePersonalVoice(id);
       if (generated?.id === id) setGenerated(null);
       if (selected === id) setSelected(null);
@@ -395,14 +394,16 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                   'Offline personal narration requires the Android ARM64 build on Android 8 or newer. Recording preparation is available here.',
                 )}
         </p>
-        {native?.supported && !native.installed && (
+        {native?.supported && (
           <button
             type='button'
             className='btn btn-contrast'
             disabled={busy || recording}
             onClick={() => void installModel()}
           >
-            {_('Install offline voice model (94 MB)')}
+            {native.installed
+              ? _('Verify or repair offline voice model')
+              : _('Install offline voice model (94 MB)')}
           </button>
         )}
         {native?.supported && (
@@ -417,6 +418,21 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <p role='alert' className='px-4'>
           {error}
         </p>
+      )}
+      {busy && (nativeJob.current || nativeAbort.current) && (
+        <button
+          type='button'
+          className='btn eink-bordered'
+          onClick={() => {
+            nativeAbort.current?.abort();
+            if (nativeJob.current)
+              void personalVoiceCommand({ action: 'cancel', requestId: nativeJob.current }).catch(
+                () => {},
+              );
+          }}
+        >
+          {_('Cancel current operation')}
+        </button>
       )}
       <BoxedList title={_('Add your voice')}>
         <SettingsRow label={_('Voice name')}>

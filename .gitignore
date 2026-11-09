@@ -71,3 +71,7 @@ apps/readest-app/src-tauri/plugins/tauri-plugin-native-tts/android/libs/*.aar
 apps/readest-app/src-tauri/plugins/tauri-plugin-native-tts/android/.sherpa/
 
 __pycache__/
+
+tools/personal-voice-android/.gradle/
+tools/personal-voice-android/build/
+apps/readest-app/src-tauri/plugins/tauri-plugin-native-tts/android/build/

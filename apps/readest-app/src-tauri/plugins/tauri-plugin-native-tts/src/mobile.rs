@@ -168,6 +168,8 @@ impl<R: Runtime> NativeTts<R> {
 #[cfg(target_os = "android")]
 impl<R: Runtime> NativeTts<R> {
     pub fn personal_voice(&self, payload: serde_json::Value) -> crate::Result<serde_json::Value> {
-        self.0.run_mobile_plugin("personal_voice", payload).map_err(Into::into)
+        self.0
+            .run_mobile_plugin("personal_voice", payload)
+            .map_err(Into::into)
     }
 }

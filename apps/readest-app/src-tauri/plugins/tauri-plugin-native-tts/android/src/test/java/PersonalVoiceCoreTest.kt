@@ -54,6 +54,21 @@ class PersonalVoiceCoreTest {
     } finally{root.deleteRecursively()}
   }
 
+  @Test fun repairsCorruptedModelOnlyAfterReplacementIsFullyVerified() {
+    val archive=System.getenv("APP001_POCKET_ARCHIVE")
+    org.junit.Assume.assumeTrue(archive!=null)
+    val root=Files.createTempDirectory("model-repair-test").toFile()
+    try {
+      val models=PocketModelFiles(root)
+      java.io.File(archive!!).inputStream().use{models.install(it){false}}
+      java.io.File(models.directory,"vocab.json").writeText("broken")
+      assertFalse(models.installed())
+      assertThrows(IllegalArgumentException::class.java){models.install(wav().inputStream()){false}}
+      assertEquals("broken",java.io.File(models.directory,"vocab.json").readText())
+      java.io.File(archive).inputStream().use{models.install(it){false}}
+      assertTrue(models.installed());models.verify()
+    } finally {root.deleteRecursively()}
+  }
   @Test fun pinnedArchiveInstallsAndRunsActualNativeInferenceWithSyntheticReference() {
     val archive=System.getenv("APP001_POCKET_ARCHIVE")
     org.junit.Assume.assumeTrue(archive!=null)

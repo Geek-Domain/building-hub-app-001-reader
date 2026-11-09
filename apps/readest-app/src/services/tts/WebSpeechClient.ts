@@ -1,3 +1,4 @@
+import { isBuildingHub } from '@/services/buildingHub';
 import { getUserLocale } from '@/utils/misc';
 import { isSameLang } from '@/utils/lang';
 import { TTSCapabilities, TTSClient, TTSMessageEvent } from './TTSClient';
@@ -110,11 +111,14 @@ export class WebSpeechClient implements TTSClient {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        this.#voices = this.#synth.getVoices().map((voice) => {
-          const webSpeechVoice = voice as WebSpeechVoice;
-          webSpeechVoice.id = voice.voiceURI || voice.name;
-          return webSpeechVoice;
-        });
+        this.#voices = this.#synth
+          .getVoices()
+          .filter((voice) => !isBuildingHub() || voice.localService)
+          .map((voice) => {
+            const webSpeechVoice = voice as WebSpeechVoice;
+            webSpeechVoice.id = voice.voiceURI || voice.name;
+            return webSpeechVoice;
+          });
         // console.log('Voices', this.#voices);
         resolve();
       };
@@ -154,7 +158,9 @@ export class WebSpeechClient implements TTSClient {
 
   getWebSpeechVoiceFromLang = async (lang: string) => {
     const voiceId = await this.getVoiceIdFromLang(lang);
-    return this.#voices.find((v) => v.id === voiceId) || null;
+    const voice = this.#voices.find((v) => v.id === voiceId) || null;
+    if (isBuildingHub() && !voice) throw new Error('NO_LOCAL_VOICE_AVAILABLE');
+    return voice;
   };
 
   async *speak(

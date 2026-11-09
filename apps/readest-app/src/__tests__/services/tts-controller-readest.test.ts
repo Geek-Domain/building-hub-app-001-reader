@@ -136,6 +136,7 @@ vi.mock('@/services/tts/providers/readest', () => ({
   }),
 }));
 vi.mock('@/services/tts/providers/openaiCompatible', () => ({
+  CUSTOM_TTS_PROVIDER_ID: 'custom-tts',
   OpenAICompatibleSpeechProvider: vi.fn().mockImplementation(function (
     this: Record<string, unknown>,
   ) {

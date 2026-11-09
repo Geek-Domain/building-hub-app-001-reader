@@ -1,0 +1,44 @@
+{
+  "event": "APP-001/2026-11-09/FREE-VOICE/003",
+  "scope": "source integration, not APK/device acceptance",
+  "frontend": {
+    "filesPassed": 1297,
+    "filesSkipped": 4,
+    "testsPassed": 15867,
+    "testsSkipped": 16,
+    "staticExport": "passed with NODE_OPTIONS=--max-old-space-size=3072; prior uncapped attempt exit137"
+  },
+  "native": {
+    "linuxJNI": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "androidModule": {
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 2
+    },
+    "syntheticReference": {
+      "kind": "generated sine wave, no personal sample",
+      "elapsedMs": 1553,
+      "firstPCMMs": 1447,
+      "outputDurationMs": 2279,
+      "identityOrIntelligibilityProven": false
+    }
+  },
+  "unverified": [
+    "complete APK assembly/signing/install",
+    "browser audio/storage runtime",
+    "Android microphone and backup enforcement",
+    "authorised voice identity and expressive delivery",
+    "phone/tablet memory, latency, battery, background playback"
+  ],
+  "rustBridge": {
+    "target": "aarch64-linux-android",
+    "cargoCheck": "passed",
+    "rustfmt": "passed"
+  }
+}

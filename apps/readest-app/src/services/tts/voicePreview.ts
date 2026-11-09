@@ -1,3 +1,4 @@
+import { isBuildingHub } from '@/services/buildingHub';
 import { EdgeSpeechTTS } from '@/libs/edgeTTS';
 import { isTauriAppPlatform } from '@/services/environment';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -145,6 +146,8 @@ const speakWebSpeech = ({ voiceId, lang, text }: VoicePreview, rate: number, sig
   new Promise<void>((resolve, reject) => {
     const synth = window.speechSynthesis;
     const voice = synth.getVoices().find((v) => (v.voiceURI || v.name) === voiceId);
+    if (isBuildingHub() && !voice?.localService)
+      return reject(new Error('NO_LOCAL_VOICE_AVAILABLE'));
     const current = new SpeechSynthesisUtterance(text);
     if (voice) current.voice = voice;
     current.lang = voice?.lang ?? lang;
@@ -199,6 +202,7 @@ export const playVoicePreview = async (
   }
   let data: ArrayBuffer;
   if (engine === EDGE_TTS_ENGINE) {
+    if (isBuildingHub()) throw new Error('ONLINE_VOICE_DISABLED');
     data = await synthesizeEdge(preview);
   } else if (engine === READEST_TTS_ENGINE) {
     data = await fetchReadestVoicePreview({ text, voice: voiceId, lang }, signal);

@@ -18,8 +18,8 @@ These are engineering reasons, not claims of lower runtime RAM or faster audio.
 Install the pinned 98,336,520-byte official int8 Pocket archive only on a user tap.
 Verify published archive SHA256 and per-file hashes before inference. Store models,
 references and generated transient PCM in Android noBackupFilesDir. Keep originals
-private, with no silent uploads or hosted fallback. Model import/install is bounded,
-atomic and cancellable. Inference is serialised and stops on cancellation.
+private, with no silent uploads or hosted fallback. Model download/install is bounded and cancellable; repair uses fully verified
+staging, directory renames and rollback on replacement failure. Inference is serialised and stops on cancellation.
 
 Connect real prepared references to TTSClient/SpeechProvider, existing voice picker,
 preview and book anchors. Do not mark a recording usable before the native model

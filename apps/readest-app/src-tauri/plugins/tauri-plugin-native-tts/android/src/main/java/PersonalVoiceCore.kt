@@ -133,8 +133,15 @@ class PocketModelFiles(private val root: File) {
       require(found==PocketModelPin.FILES.keys){ "MODEL_FILES_MISSING" }
       File(staging,"verified").writeText(PocketModelPin.SHA256)
       // Never overwrite a working installation during a failed/cancelled import.
-      if(directory.exists()){verify();return}
-      check(staging.renameTo(directory)){ "MODEL_INSTALL_FAILED" }
+      if(cancelled())throw CancellationException()
+      if(directory.exists() && runCatching{verify()}.isSuccess)return
+      val previous=File(root,".previous-${UUID.randomUUID()}")
+      if(directory.exists())check(directory.renameTo(previous)){ "MODEL_REPAIR_FAILED" }
+      if(!staging.renameTo(directory)) {
+        if(previous.exists())previous.renameTo(directory)
+        error("MODEL_INSTALL_FAILED")
+      }
+      previous.deleteRecursively()
     } finally {archive.delete();staging.deleteRecursively()}
   }
 }

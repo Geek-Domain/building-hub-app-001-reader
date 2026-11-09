@@ -571,7 +571,9 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
                     voice.name == args.voice || (languageTag.contains(voice.name) && languageTag == args.voice)
                 }
 
-                if (targetVoice != null) {
+                if (targetVoice != null && targetVoice.isNetworkConnectionRequired) {
+                    invoke.reject("ONLINE_VOICE_DISABLED")
+                } else if (targetVoice != null) {
                     val result = textToSpeech?.setVoice(targetVoice)
                     if (result == TextToSpeech.SUCCESS) {
                         invoke.resolve()
@@ -594,7 +596,7 @@ class NativeTTSPlugin(private val activity: Activity) : Plugin(activity) {
                 if (!isInitialized.get()) {
                     initializeTTS()
                 }
-                val voices = textToSpeech?.voices?.map { voice ->
+                val voices = textToSpeech?.voices?.filter { !it.isNetworkConnectionRequired }?.map { voice ->
                     val voiceName = voice.name
                     val language = voice.locale.toLanguageTag()
                     val (id, name) = if (language.contains(voiceName)) {

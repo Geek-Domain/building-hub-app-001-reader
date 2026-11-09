@@ -70,7 +70,8 @@ class PersonalVoiceCommands(private val activity:Activity) {
         if(cancel.get())throw CancellationException()
         when(args.action) {
           "install"->{
-            if(!models.installed()) {
+            if(runCatching{models.verify()}.isFailure) {
+              synthesis.close()
               var url=URL(PocketModelPin.URL)
               var connection:HttpURLConnection?=null
               // Redirects remain HTTPS. Archive and extracted files must match the pin.

@@ -10,14 +10,15 @@ PINS = {
     'sherpa-onnx-2.0.1.aar': 'a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7',
     'sherpa-onnx-native-lib-linux-x64-2.0.1.jar': '744330a68a7024d9412f029c23b06f847b8444787c94e5118e0fdaf1b4b2cb3f',
 }
-def fetch(name):
+def fetch(name, url=None, digest=None):
+    digest = digest or PINS[name]
     CACHE.mkdir(parents=True, exist_ok=True)
     target = CACHE / name
-    if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != PINS[name]:
+    if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != digest:
         temp = target.with_suffix('.download')
         try:
-            urllib.request.urlretrieve(BASE + name, temp)
-            if hashlib.sha256(temp.read_bytes()).hexdigest() != PINS[name]:
+            urllib.request.urlretrieve(url or BASE + name, temp)
+            if hashlib.sha256(temp.read_bytes()).hexdigest() != digest:
                 raise RuntimeError('Published SHA256 mismatch: ' + name)
             temp.replace(target)
         finally:
@@ -27,6 +28,7 @@ def fetch(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jvm', action='store_true', help='Also prepare Linux JNI smoke-test libraries')
+    parser.add_argument('--model', action='store_true', help='Explicitly download the pinned model archive for native tests')
     args = parser.parse_args()
     aar = fetch('sherpa-onnx-2.0.1.aar')
     native = APP / 'src-tauri/plugins/tauri-plugin-native-tts/android/.sherpa'
@@ -49,6 +51,10 @@ def main():
                     target = CACHE / 'linux' / pathlib.Path(name).name
                     target.parent.mkdir(exist_ok=True)
                     target.write_bytes(archive.read(name))
+    if args.model:
+        name = 'sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2'
+        fetch(name, 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/' + name,
+              '2f3b88823cbbb9bf0b2477ec8ae7b3fec417b3a87b6bb5f256dba66f2ad967cb')
     print('Verified Sherpa 2.0.1 libraries prepared. Model installation is separate.')
 if __name__ == '__main__':
     main()

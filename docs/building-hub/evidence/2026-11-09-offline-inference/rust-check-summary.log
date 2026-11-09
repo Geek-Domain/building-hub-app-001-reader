@@ -1,0 +1,4 @@
+   Compiling tauri-plugin-native-tts v0.1.0 (/workspace/scratch/be6602156a0e/app-001-reader/apps/readest-app/src-tauri/plugins/tauri-plugin-native-tts)
+   Compiling serde_repr v0.1.21
+    Checking mime v0.3.17
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 25s

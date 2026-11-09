@@ -1,0 +1,21 @@
+$ tsc --noEmit && biome lint .
+src/app/reader/utils/nativePageTurn.ts:147:54 lint/complexity/noUselessUndefinedInitialization  FIXABLE  ━━━━━━━━━━
+
+  i It's not necessary to initialize restore to undefined.
+  
+    145 │     };
+    146 │     signal?.addEventListener('abort', cancel, { once: true });
+  > 147 │     let restore: void | (() => void | Promise<void>) = undefined;
+        │                                                      ^^^^^^^^^^^
+    148 │     try {
+    149 │       restore = await this.host.preparePixelCapture?.();
+  
+  i A variable that is declared and not initialized to any value automatically gets the value of undefined.
+  
+  i Safe fix: Remove undefined initialization.
+  
+    147 │ ····let·restore:·void·|·(()·=>·void·|·Promise<void>)·=·undefined;
+        │                                                      ----------- 
+
+Checked 3070 files in 3s. No fixes applied.
+Found 1 info.
