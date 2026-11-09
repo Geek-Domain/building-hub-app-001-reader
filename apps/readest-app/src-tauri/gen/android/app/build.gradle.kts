@@ -28,6 +28,19 @@ android {
         keystoreProperties.load(FileInputStream(keystorePropertiesFile))
     }
     defaultConfig {
+        // Keep an unmistakable launcher label for a parallel preview install.
+        // Production/baseline output retains the original resource identifiers.
+        val isBuildingHubPreview = System.getenv("BUILDING_HUB_PREVIEW") == "1"
+        manifestPlaceholders["buildingHubAppLabel"] = if (isBuildingHubPreview) {
+            "Building Hub Reader Preview"
+        } else {
+            "@string/app_name"
+        }
+        manifestPlaceholders["buildingHubActivityLabel"] = if (isBuildingHubPreview) {
+            "Building Hub Reader Preview"
+        } else {
+            "@string/main_activity_title"
+        }
         // Plain-http LAN media servers (Audiobookshelf and friends) stream through
         // the webview audio element, which obeys this manifest flag; native plugin
         // HTTP already allows cleartext. Scoped alternative (custom-scheme stream
