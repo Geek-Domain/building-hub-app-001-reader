@@ -14,6 +14,7 @@
  * used with the author's explicit permission.
  */
 import { buildAuthUrl } from './pkce';
+import { isBuildingHub } from '@/services/buildingHub';
 import { parseRedirect } from './parseRedirect';
 import type { TokenSet } from './tokenEndpoint';
 
@@ -76,6 +77,10 @@ export interface OAuthFlowDeps {
  *   or lacks a code (via `parseRedirect`), or if the exchange itself fails.
  */
 export const runOAuthFlow = async (scope: string, deps: OAuthFlowDeps): Promise<TokenSet> => {
+  // The preview has no owned OAuth clients/callbacks yet. Do not authorise
+  // through the upstream reader's redirect, which may open its installed app.
+  if (isBuildingHub())
+    throw new Error('Online account sign-in is not configured for this preview.');
   const { challenge, verifier } = await deps.createPkcePair();
   // `state` is minted here and verified by `parseRedirect` below; this is the
   // CSRF guard proving the redirect answers *our* request, so it must be a fresh

@@ -53,6 +53,21 @@ afterEach(() => {
 });
 
 describe('AuthPanel cloud choice vs OAuth redirect', () => {
+  test('fork explains unavailable account sign-in and exposes no upstream login controls', () => {
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    const onProviderSignIn = vi.fn();
+    try {
+      render(<AuthPanel supabaseClient={{} as never} onProviderSignIn={onProviderSignIn} />);
+      expect(
+        screen.getByText('Online account sign-in is not configured for this preview.'),
+      ).toBeTruthy();
+      expect(screen.queryAllByRole('button')).toEqual([]);
+      expect(onProviderSignIn).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('holds provider sign-in until the opt-out has been written', async () => {
     const onProviderSignIn = vi.fn(async () => {});
     render(

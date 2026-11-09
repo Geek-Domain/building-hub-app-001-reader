@@ -6,6 +6,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { checkForAppUpdates, checkAppReleaseNotes } from '@/helpers/updater';
 import { isTauriAppPlatform } from '@/services/environment';
+import { getReaderIcon, getReaderName, isBuildingHub } from '@/services/buildingHub';
 import { parseWebViewInfo } from '@/utils/ua';
 import { getAppVersion } from '@/utils/version';
 import { writeTextToClipboard } from '@/utils/clipboard';
@@ -109,7 +110,9 @@ export const AboutWindow = () => {
   // report (#5285), so tapping the label copies it. The label itself stays
   // localized; the copied string is locale-neutral and names the app first.
   const handleCopyVersion = async () => {
-    const copied = await writeTextToClipboard(`Readest ${getAppVersion()} (${browserInfo})`);
+    const copied = await writeTextToClipboard(
+      `${getReaderName()} ${getAppVersion()} (${browserInfo})`,
+    );
     if (!copied) return;
     eventDispatcher.dispatch('toast', {
       type: 'info',
@@ -123,7 +126,7 @@ export const AboutWindow = () => {
     <Dialog
       id='about_window'
       isOpen={isOpen}
-      title={_('About Readest')}
+      title={isBuildingHub() ? getReaderName() : _('About Readest')}
       onClose={handleClose}
       boxClassName='sm:w-[480px]! sm:max-w-(--breakpoint-sm)! sm:h-auto'
     >
@@ -131,10 +134,16 @@ export const AboutWindow = () => {
         <div className='about-content flex flex-col items-center justify-center gap-4 pb-10 sm:pb-0'>
           <div className='flex flex-1 flex-col items-center justify-end gap-2 px-8 py-2'>
             <div className='mb-2 mt-6'>
-              <Image src='/icon.png' alt='App Logo' className='h-20 w-20' width={64} height={64} />
+              <Image
+                src={getReaderIcon()}
+                alt='App Logo'
+                className='h-20 w-20'
+                width={64}
+                height={64}
+              />
             </div>
             <div className='flex select-text flex-col items-center'>
-              <h2 className='mb-2 text-2xl font-bold'>Readest</h2>
+              <h2 className='mb-2 text-2xl font-bold'>{getReaderName()}</h2>
               <button
                 type='button'
                 title={_('Copy')}
@@ -145,7 +154,7 @@ export const AboutWindow = () => {
               </button>
             </div>
             <div className='my-1 h-5'>
-              {!updateStatus && (
+              {!isBuildingHub() && !updateStatus && (
                 <button
                   className='btn btn-sm btn-primary cursor-pointer p-1 text-xs'
                   onClick={appService?.hasUpdater ? handleCheckUpdate : handleShowRecentUpdates}
@@ -174,7 +183,8 @@ export const AboutWindow = () => {
             dir='ltr'
           >
             <p className='text-neutral-content text-sm'>
-              © {new Date().getFullYear()} Bilingify LLC. All rights reserved.
+              {isBuildingHub() && <>Based on Readest. Original copyright: </>}©{' '}
+              {new Date().getFullYear()} Bilingify LLC. All rights reserved.
             </p>
 
             <p className='text-neutral-content text-xs'>
@@ -189,6 +199,18 @@ export const AboutWindow = () => {
               AGPL v3 license. Please see the license for more details.
             </p>
             <p className='text-neutral-content text-xs'>
+              {isBuildingHub() && (
+                <>
+                  Preview source:{' '}
+                  <Link
+                    href='https://github.com/Geek-Domain/building-hub-app-001-reader'
+                    className='text-blue-500 underline'
+                  >
+                    Building Hub Reader
+                  </Link>
+                  . Original{' '}
+                </>
+              )}
               Source code is available at{' '}
               <Link href='https://github.com/readest/readest' className='text-blue-500 underline'>
                 GitHub
@@ -196,9 +218,9 @@ export const AboutWindow = () => {
               .
             </p>
 
-            <LegalLinks />
+            {!isBuildingHub() && <LegalLinks />}
           </div>
-          <SupportLinks />
+          {!isBuildingHub() && <SupportLinks />}
         </div>
       )}
     </Dialog>

@@ -1,3 +1,4 @@
+import { getReaderAboutLabel } from '@/services/buildingHub';
 import clsx from 'clsx';
 import React from 'react';
 
@@ -335,7 +336,7 @@ const BookMenu: React.FC<BookMenuProps> = ({ menuClassName, setIsDropdownOpen })
       <MenuItem label={_('Reload Page')} shortcut='Shift+R' onClick={handleReloadPage} />
       <hr aria-hidden='true' className='border-base-200 my-1' />
       {isWebAppPlatform() && <MenuItem label={_('Download Readest')} onClick={downloadReadest} />}
-      <MenuItem label={_('About Readest')} onClick={showAboutReadest} />
+      <MenuItem label={_(getReaderAboutLabel())} onClick={showAboutReadest} />
     </Menu>
   );
 };

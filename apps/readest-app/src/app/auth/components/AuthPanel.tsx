@@ -7,6 +7,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { ProviderLogin, type OAuthProvider } from './ProviderLogin';
 import EmailPasswordAuth from './EmailPasswordAuth';
 import ReadestCloudOptIn from './ReadestCloudOptIn';
+import { getReaderIcon, getReaderName, isBuildingHub } from '@/services/buildingHub';
 
 interface AuthPanelProps {
   supabaseClient: SupabaseClient;
@@ -30,6 +31,19 @@ export default function AuthPanel({
     await pendingCloudChoice.current;
     return onProviderSignIn(provider);
   };
+
+  if (isBuildingHub()) {
+    return (
+      <div className='flex w-full max-w-sm flex-col items-center gap-6 text-center'>
+        <Image src={getReaderIcon()} alt='' width={56} height={56} className='rounded-xl' />
+        <h1 className='text-xl font-semibold'>{getReaderName()}</h1>
+        <p>{_('Online account sign-in is not configured for this preview.')}</p>
+        <p className='text-base-content/70 text-sm'>
+          {_('Reading and personal voices do not require an account.')}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className='flex w-full max-w-sm flex-col items-center gap-6'>

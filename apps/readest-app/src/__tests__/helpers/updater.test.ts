@@ -86,6 +86,24 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
+test('fork auto and manual update paths never contact upstream installers or release notes', async () => {
+  vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+  mockIsTauriAppPlatform = true;
+  mockOsType.mockReturnValue('android');
+  try {
+    for (const auto of [true, false]) {
+      for (const channel of ['stable', 'nightly'] as const)
+        expect(await checkForAppUpdates((s) => s, auto, channel)).toBe(false);
+      expect(await checkAppReleaseNotes(auto)).toBe(false);
+    }
+    expect(mockTauriFetch).not.toHaveBeenCalled();
+    expect(mockCheck).not.toHaveBeenCalled();
+    expect(mockSetUpdaterWindowVisible).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
 });

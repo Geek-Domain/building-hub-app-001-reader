@@ -23,6 +23,23 @@ const makeDeps = (overrides: Partial<OAuthFlowDeps>, order: string[]): OAuthFlow
 });
 
 describe('runOAuthFlow', () => {
+  test('fork refuses unconfigured OAuth before opening a browser or exchanging tokens', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    const order: string[] = [];
+    const exchange = vi.fn();
+    const createPkcePair = vi.fn();
+    try {
+      await expect(
+        runOAuthFlow('drive.file', makeDeps({ exchange, createPkcePair }, order)),
+      ).rejects.toThrow('Online account sign-in is not configured for this preview.');
+      expect(order).toEqual([]);
+      expect(exchange).not.toHaveBeenCalled();
+      expect(createPkcePair).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('arms the redirect capture before opening, then exchanges the code', async () => {
     const order: string[] = [];
     let openedUrl = '';

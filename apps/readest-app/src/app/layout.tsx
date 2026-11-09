@@ -4,60 +4,72 @@ import Script from 'next/script';
 import { ViewTransitions } from '@/components/ViewTransitions';
 import { EnvProvider } from '@/context/EnvContext';
 import Providers from '@/components/Providers';
+import { getReaderIcon, getReaderName, isBuildingHub } from '@/services/buildingHub';
 
 import '../styles/globals.css';
 
-const url = 'https://web.readest.com/';
-const title = 'Readest — Where You Read, Digest and Get Insight';
-const description =
-  'Discover Readest, the ultimate online ebook reader for immersive and organized reading. ' +
-  'Enjoy seamless access to your digital library, powerful tools for highlighting, bookmarking, ' +
-  'and note-taking, and support for multiple book views. ' +
-  'Perfect for deep reading, analysis, and understanding. Explore now!';
-const previewImage = 'https://cdn.readest.com/images/open_graph_preview_read_now.png';
+const hub = isBuildingHub();
+const url = hub ? undefined : 'https://web.readest.com/';
+const title = hub ? getReaderName() : 'Readest — Where You Read, Digest and Get Insight';
+const description = hub
+  ? 'A personal EPUB and PDF reader with local narration and Voice Studio.'
+  : 'Discover Readest, the ultimate online ebook reader for immersive and organized reading. ' +
+    'Enjoy seamless access to your digital library, powerful tools for highlighting, bookmarking, ' +
+    'and note-taking, and support for multiple book views. ' +
+    'Perfect for deep reading, analysis, and understanding. Explore now!';
+const previewImage = hub
+  ? getReaderIcon()
+  : 'https://cdn.readest.com/images/open_graph_preview_read_now.png';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(url),
+  metadataBase: url ? new URL(url) : null,
   title: {
     default: title,
-    template: '%s | Readest',
+    template: `%s | ${getReaderName()}`,
   },
   description,
   generator: 'Next.js',
-  manifest: '/manifest.json',
-  keywords: ['epub', 'pdf', 'ebook', 'reader', 'readest', 'pwa'],
+  manifest: hub ? undefined : '/manifest.json',
+  keywords: ['epub', 'pdf', 'ebook', 'reader', hub ? 'building hub' : 'readest', 'pwa'],
   authors: [
     {
-      name: 'readest',
-      url: 'https://github.com/readest/readest',
+      name: hub ? 'Building Hub' : 'readest',
+      url: hub
+        ? 'https://github.com/Geek-Domain/building-hub-app-001-reader'
+        : 'https://github.com/readest/readest',
     },
   ],
   icons: {
-    icon: [{ url: '/icon.png' }, { url: '/favicon.ico' }],
-    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
+    icon: hub ? [{ url: getReaderIcon() }] : [{ url: '/icon.png' }, { url: '/favicon.ico' }],
+    apple: [{ url: hub ? getReaderIcon() : '/apple-touch-icon.png', sizes: '180x180' }],
   },
   appleWebApp: {
     capable: true,
-    title: 'Readest',
+    title: getReaderName(),
     statusBarStyle: 'default',
   },
-  openGraph: {
-    type: 'website',
-    url,
-    title,
-    description,
-    images: [previewImage],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title,
-    description,
-    images: [previewImage],
-  },
+  openGraph: hub
+    ? undefined
+    : {
+        type: 'website',
+        url,
+        title,
+        description,
+        images: [previewImage],
+      },
+  twitter: hub
+    ? undefined
+    : {
+        card: 'summary_large_image',
+        title,
+        description,
+        images: [previewImage],
+      },
   other: {
     'apple-mobile-web-app-capable': 'yes',
-    'twitter:domain': 'web.readest.com',
-    'twitter:url': url,
+    ...(!hub
+      ? { 'twitter:domain': 'web.readest.com', 'twitter:url': 'https://web.readest.com/' }
+      : {}),
   },
 };
 

@@ -88,6 +88,24 @@ const openDialog = async () => {
 };
 
 describe('AboutWindow version label', () => {
+  it('identifies the fork, preserves attribution and does not offer upstream updates', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    try {
+      const label = await openDialog();
+      expect(screen.getByRole('heading', { name: 'Building Hub Reader Preview' })).toBeTruthy();
+      expect(screen.getByText(/Bilingify LLC/)).toBeTruthy();
+      expect(screen.queryByText('Check Update')).toBeNull();
+      fireEvent.click(label);
+      await waitFor(() =>
+        expect(mockWriteTextToClipboard).toHaveBeenCalledWith(
+          expect.stringContaining('Building Hub Reader Preview 0.11.20'),
+        ),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   beforeEach(() => {
     mockWriteTextToClipboard.mockClear();
     mockDispatch.mockClear();
