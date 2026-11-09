@@ -27,7 +27,7 @@ class PreviewGateTests(unittest.TestCase):
         with zipfile.ZipFile(self.apk, "w") as z:
             z.writestr("AndroidManifest.xml", b"fake binary manifest")
             z.writestr("lib/arm64-v8a/libdummy.so", b"fake native module")
-        self.outputs = [GOOD_BADGE, GOOD_SIGNER, "Verification successful\n"]
+        self.outputs = [GOOD_BADGE, GOOD_SIGNER, "E: manifest\n", "Verification successful\n"]
 
     def mock_run(self, args, **kwargs):
         n = self.counter
@@ -94,12 +94,12 @@ class PreviewGateTests(unittest.TestCase):
 
     def test_rejects_zipalign_failure(self):
         self.counter = 0
-        def fail_third(args, **kwargs):
+        def fail_fourth(args, **kwargs):
             n = self.counter
             self.counter += 1
-            return subprocess.CompletedProcess(args, 1 if n == 2 else 0,
-                                               self.outputs[n], "Bad alignment" if n == 2 else "")
-        with patch("preview_guard.subprocess.run", side_effect=fail_third):
+            return subprocess.CompletedProcess(args, 1 if n == 3 else 0,
+                                               self.outputs[n], "Bad alignment" if n == 3 else "")
+        with patch("preview_guard.subprocess.run", side_effect=fail_fourth):
             with self.assertRaisesRegex(GateError, "zipalign failed"):
                 check_apk(self.apk, "aapt2", "apksigner", "zipalign")
 
@@ -108,11 +108,13 @@ class PreviewGateTests(unittest.TestCase):
         (base / "gen/android/app/src/main").mkdir(parents=True)
         (base / "tauri.conf.json").write_text(json.dumps({"identifier": "com.bilingify.readest"}))
         (base / "tauri.preview.conf.json").write_text(json.dumps({"identifier": PREVIEW_ID,
-                                                                  "productName": PREVIEW_LABEL}))
+            "productName": PREVIEW_LABEL, "plugins": {"deep-link": {"mobile": []},
+            "updater": {"endpoints": []}}}))
         (base / "gen/android/app/build.gradle.kts").write_text('''namespace = "com.bilingify.readest"
         applicationId = if (System.getenv("BUILDING_HUB_PREVIEW") == "1") { "com.geekdomain.buildinghub.reader.preview" } else { "com.bilingify.readest" }
         manifestPlaceholders["buildingHubAppLabel"] = "Building Hub Reader Preview"
         manifestPlaceholders["buildingHubActivityLabel"] = "Building Hub Reader Preview"
+        "prepare-manifest" manifest.srcFile
         ''')
         (base / "gen/android/app/src/main/AndroidManifest.xml").write_text('''<application android:label="${buildingHubAppLabel}" />
         <activity android:label="${buildingHubActivityLabel}"/>''')

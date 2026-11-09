@@ -4,5 +4,12 @@
   "identifier": "com.geekdomain.buildinghub.reader.preview",
   "build": {
     "beforeBuildCommand": ""
+  },
+  "plugins": {
+    "deep-link": {
+      "mobile": [],
+      "desktop": { "schemes": [] }
+    },
+    "updater": { "endpoints": [] }
   }
 }

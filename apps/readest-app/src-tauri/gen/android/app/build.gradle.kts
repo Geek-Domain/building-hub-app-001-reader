@@ -18,6 +18,21 @@ val tauriProperties = Properties().apply {
 android {
     compileSdk = 36
     namespace = "com.bilingify.readest"
+    // Derive a separate manifest so the preview never takes the installed
+    // reader's OAuth callbacks or web links. The tracked base stays intact.
+    if (System.getenv("BUILDING_HUB_PREVIEW") == "1") {
+        val previewManifest = layout.buildDirectory.file("generated/buildingHubPreview/AndroidManifest.xml").get().asFile
+        providers.exec {
+            commandLine(
+                if (Os.isFamily(Os.FAMILY_WINDOWS)) "python" else "python3",
+                file("../../../../../../tools/building-hub/preview_guard.py").absolutePath,
+                "prepare-manifest", "--source", file("src/main/AndroidManifest.xml").absolutePath,
+                "--output", previewManifest.absolutePath
+            )
+        }.result.get().assertNormalExitValue()
+        sourceSets.getByName("main").manifest.srcFile(previewManifest)
+        sourceSets.getByName("main").java.srcDir("src/buildingHubPreview/java")
+    }
     if (project.findProperty("penFlavor") == "booxPen") {
         // The BOOX Pen SDK and its mmkv dependency both bundle libc++_shared.
         packaging.jniLibs.pickFirsts.add("lib/*/libc++_shared.so")

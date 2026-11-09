@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BuildingHubPreview" parent="Theme.readest">
+        <item name="android:windowBackground">@drawable/building_hub_preview_splash</item>
+    </style>
+</resources>
