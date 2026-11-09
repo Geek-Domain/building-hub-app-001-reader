@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PREVIEW_ID = "com.geekdomain.buildinghub.reader.preview"
@@ -26,6 +27,15 @@ class GateError(Exception):
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise GateError(message)
+
+
+def check_link_value(value: str) -> None:
+    value = value.lower()
+    require(not (value in {"readest", "readest-onedrive", "readest.com"}
+                 or value.endswith(".readest.com")
+                 or value.startswith("com.googleusercontent.apps.")),
+            f"Preview claims an upstream deep link or OAuth callback: {value}")
+    require("${" not in value, "Unresolved preview deep-link placeholder")
 
 
 def check_source(root: Path) -> dict:
@@ -50,6 +60,34 @@ def check_source(root: Path) -> dict:
     require('manifestPlaceholders["buildingHubAppLabel"]' in gradle and
             'manifestPlaceholders["buildingHubActivityLabel"]' in gradle,
             "Gradle does not populate preview label placeholders")
+    # Tauri merges objects but replaces arrays. Require an explicit mobile
+    # override so Android init cannot regenerate upstream callback filters.
+    links = overlay.get("plugins", {}).get("deep-link", {})
+    require("mobile" in links and "desktop" in links,
+            "Preview overlay inherits upstream deep-link registrations")
+    require(isinstance(links["mobile"], list), "Invalid preview mobile deep-link list")
+    for link in links["mobile"]:
+        require(not link.get("appLink", False), "Preview must not claim verified web app links")
+        for value in link.get("scheme", []):
+            check_link_value(value)
+        check_link_value(link.get("host", ""))
+    require(links["desktop"] == {"schemes": []}, "Preview inherits desktop OAuth callbacks")
+    # Resolve only the explicit preview branches from Gradle. Unknown
+    # placeholders fail closed, including after Tauri Android regeneration.
+    placeholders = dict(re.findall(
+        r'manifestPlaceholders\["([^"]+)"\]\s*=\s*if \(isBuildingHubPreview\) "([^"]+)" else "[^"]*"',
+        gradle))
+    tree = ET.fromstring(manifest)
+    android = "{http://schemas.android.com/apk/res/android}"
+    for intent in tree.iter("intent-filter"):
+        value = intent.get(android + "autoVerify", "false")
+        value = re.sub(r"\$\{([^}]+)\}", lambda m: placeholders.get(m[1], m[0]), value)
+        require(value == "false", "Preview must not claim verified web app links")
+    for data in tree.iter("data"):
+        for attr in ("scheme", "host"):
+            value = data.get(android + attr, "")
+            value = re.sub(r"\$\{([^}]+)\}", lambda m: placeholders.get(m[1], m[0]), value)
+            check_link_value(value)
     return {"gate": "SOURCE_PREVIEW_CONFIG_VERIFIED", "previewId": PREVIEW_ID,
             "baselineId": BASELINE_ID, "label": PREVIEW_LABEL,
             "limits": "Does not prove Tauri/Gradle compilation or Android installation"}
@@ -91,6 +129,14 @@ def check_apk(apk: Path, aapt2: str, apksigner: str, zipalign: str) -> dict:
     cert = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F:]+)", signing)
     require(cert is not None, "apksigner did not report the signer certificate SHA-256")
     invoke([zipalign, "-c", "-P", "16", "-v", "4", str(apk)])
+    manifest = invoke([aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)])
+    require(re.search(r"(?m)^\s*E: manifest\b", manifest) is not None,
+            "aapt2 did not decode the merged Android manifest")
+    require(re.search(r'android:autoVerify(?:\([^)]*\))?\s*=\s*(?:true|"true"|\(type 0x12\)0x[fF]+)',
+                      manifest) is None,
+            "Preview APK claims verified web app links")
+    for value in re.findall(r'android:(?:scheme|host)(?:\([^)]*\))?\s*=\s*"([^"]*)"', manifest):
+        check_link_value(value)
     digest = hashlib.sha256()
     with apk.open("rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
@@ -99,6 +145,7 @@ def check_apk(apk: Path, aapt2: str, apksigner: str, zipalign: str) -> dict:
             "appLabel": label.group(1), "arm64LibraryCount": len(arm64),
             "sizeBytes": apk.stat().st_size, "apkSha256": digest.hexdigest(),
             "signerCertSha256": cert.group(1).replace(":", "").lower(),
+            "upstreamDeepLinksAbsent": True,
             "limits": "Not a device, voice quality, privacy or runtime acceptance test"}
 
 
@@ -123,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
             opts.report.write_text(data, encoding="utf-8")
         sys.stdout.write(data)
         return 0
-    except (GateError, OSError, ValueError, json.JSONDecodeError) as exc:
+    except (GateError, OSError, ValueError, ET.ParseError) as exc:
         print(f"PREVIEW GATE FAILED: {exc}", file=sys.stderr)
         return 2
 

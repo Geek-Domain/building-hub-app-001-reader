@@ -41,6 +41,15 @@ android {
         } else {
             "@string/main_activity_title"
         }
+        // Preview must never intercept the installed reader's account callbacks.
+        // Empty Tauri mobile registrations prevent regeneration of upstream links;
+        // these placeholders also cover the hand-written fallback intent filters.
+        manifestPlaceholders["buildingHubLinkScheme"] = if (isBuildingHubPreview) "buildinghub-reader-preview" else "readest"
+        manifestPlaceholders["buildingHubOneDriveScheme"] = if (isBuildingHubPreview) "buildinghub-preview-disabled-onedrive" else "readest-onedrive"
+        manifestPlaceholders["buildingHubGoogleScheme"] = if (isBuildingHubPreview) "buildinghub-preview-disabled-google" else "com.googleusercontent.apps.209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq"
+        manifestPlaceholders["buildingHubWebHost"] = if (isBuildingHubPreview) "buildinghub-preview.invalid" else "web.readest.com"
+        manifestPlaceholders["buildingHubVerifyLinks"] = if (isBuildingHubPreview) "false" else "true"
+        manifestPlaceholders["buildingHubLauncherIcon"] = if (isBuildingHubPreview) "@drawable/building_hub_preview_icon" else "@mipmap/ic_launcher"
         // Plain-http LAN media servers (Audiobookshelf and friends) stream through
         // the webview audio element, which obeys this manifest flag; native plugin
         // HTTP already allows cleartext. Scoped alternative (custom-scheme stream

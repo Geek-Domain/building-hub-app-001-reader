@@ -16,6 +16,13 @@ GOOD_BADGE = (f"package: name='{PREVIEW_ID}' versionCode='12020' versionName='0.
 GOOD_SIGNER = ("Verified using v1 scheme (JAR signing): false\n"
                "Verified using v2 scheme (APK Signature Scheme v2): true\n"
                "Signer #1 certificate SHA-256 digest: " + "a" * 64 + "\n")
+GOOD_MANIFEST = '''E: manifest
+  E: application
+    E: activity
+      E: intent-filter
+        E: data
+          A: android:scheme(0x01010027)="buildinghub-reader-preview" (Raw: "buildinghub-reader-preview")
+'''
 
 
 class PreviewGateTests(unittest.TestCase):
@@ -27,7 +34,7 @@ class PreviewGateTests(unittest.TestCase):
         with zipfile.ZipFile(self.apk, "w") as z:
             z.writestr("AndroidManifest.xml", b"fake binary manifest")
             z.writestr("lib/arm64-v8a/libdummy.so", b"fake native module")
-        self.outputs = [GOOD_BADGE, GOOD_SIGNER, "Verification successful\n"]
+        self.outputs = [GOOD_BADGE, GOOD_SIGNER, "Verification successful\n", GOOD_MANIFEST]
 
     def mock_run(self, args, **kwargs):
         n = self.counter
@@ -103,20 +110,72 @@ class PreviewGateTests(unittest.TestCase):
             with self.assertRaisesRegex(GateError, "zipalign failed"):
                 check_apk(self.apk, "aapt2", "apksigner", "zipalign")
 
+    def test_rejects_upstream_callback_in_apk(self):
+        self.outputs[3] = GOOD_MANIFEST.replace("buildinghub-reader-preview", "readest-onedrive")
+        with self.assertRaisesRegex(GateError, "upstream"):
+            self.execute()
+
+    def test_rejects_upstream_web_link_in_apk(self):
+        self.outputs[3] = GOOD_MANIFEST + ' A: android:host(0x01010028)="web.readest.com"\n'
+        with self.assertRaisesRegex(GateError, "upstream"):
+            self.execute()
+
+    def test_rejects_google_callback_in_apk(self):
+        self.outputs[3] = GOOD_MANIFEST.replace("buildinghub-reader-preview", "com.googleusercontent.apps.209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq")
+        with self.assertRaisesRegex(GateError, "upstream"):
+            self.execute()
+
     def test_source_contract(self):
         base = self.root / "apps/readest-app/src-tauri"
         (base / "gen/android/app/src/main").mkdir(parents=True)
         (base / "tauri.conf.json").write_text(json.dumps({"identifier": "com.bilingify.readest"}))
         (base / "tauri.preview.conf.json").write_text(json.dumps({"identifier": PREVIEW_ID,
-                                                                  "productName": PREVIEW_LABEL}))
+            "productName": PREVIEW_LABEL, "plugins": {"deep-link": {
+                "mobile": [{"scheme": ["buildinghub-reader-preview"], "appLink": False}],
+                "desktop": {"schemes": []}}}}))
         (base / "gen/android/app/build.gradle.kts").write_text('''namespace = "com.bilingify.readest"
         applicationId = if (System.getenv("BUILDING_HUB_PREVIEW") == "1") { "com.geekdomain.buildinghub.reader.preview" } else { "com.bilingify.readest" }
         manifestPlaceholders["buildingHubAppLabel"] = "Building Hub Reader Preview"
         manifestPlaceholders["buildingHubActivityLabel"] = "Building Hub Reader Preview"
         ''')
-        (base / "gen/android/app/src/main/AndroidManifest.xml").write_text('''<application android:label="${buildingHubAppLabel}" />
-        <activity android:label="${buildingHubActivityLabel}"/>''')
+        (base / "gen/android/app/src/main/AndroidManifest.xml").write_text('''<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+        <application android:label="${buildingHubAppLabel}"><activity android:label="${buildingHubActivityLabel}">
+        <intent-filter><data android:scheme="content"/><data android:mimeType="application/pdf"/></intent-filter>
+        </activity></application></manifest>''')
         self.assertEqual(check_source(self.root)["gate"], "SOURCE_PREVIEW_CONFIG_VERIFIED")
+
+    def test_source_rejects_inherited_callbacks(self):
+        self.test_source_contract()
+        p = self.root / "apps/readest-app/src-tauri/tauri.preview.conf.json"
+        data = json.loads(p.read_text())
+        del data["plugins"]
+        p.write_text(json.dumps(data))
+        with self.assertRaisesRegex(GateError, "inherits upstream"):
+            check_source(self.root)
+
+    def test_source_rejects_stale_generated_callback(self):
+        self.test_source_contract()
+        p = self.root / "apps/readest-app/src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+        p.write_text(p.read_text().replace('android:scheme="content"', 'android:scheme="readest"'))
+        with self.assertRaisesRegex(GateError, "upstream"):
+            check_source(self.root)
+
+    def test_rejects_missing_merged_manifest(self):
+        self.outputs[3] = ""
+        with self.assertRaisesRegex(GateError, "merged Android manifest"):
+            self.execute()
+
+    def test_source_rejects_verified_web_link(self):
+        self.test_source_contract()
+        p = self.root / "apps/readest-app/src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+        p.write_text(p.read_text().replace('<intent-filter>', '<intent-filter android:autoVerify="true">'))
+        with self.assertRaisesRegex(GateError, "verified web"):
+            check_source(self.root)
+
+    def test_rejects_verified_web_link_in_apk(self):
+        self.outputs[3] = GOOD_MANIFEST + ' A: android:autoVerify(0x010104ee)=(type 0x12)0xffffffff\n'
+        with self.assertRaisesRegex(GateError, "verified web"):
+            self.execute()
 
     def test_source_contract_rejects_unsafe_gradle(self):
         self.test_source_contract()
