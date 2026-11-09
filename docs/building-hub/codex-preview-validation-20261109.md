@@ -46,7 +46,7 @@ and explicitly configured custom services are not renamed as hosted entitlements
 
 ## Checks observed before Android packaging
 
-- Original 12 safety regressions passed before changes; expanded suite: 22 passed.
+- Original 12 safety regressions passed before changes; expanded suite: 26 passed (22 initial cases plus four reconciled APK-gate cases).
 - Full reader suite: 15,871 passed, 16 skipped; 1,297 files passed, 4 skipped.
 - TypeScript/full lint passed, with the existing nativePageTurn.ts informational
   notice. Frontend Tauri static export passed with a 3072 MB Node heap.
@@ -81,3 +81,20 @@ provided, so voice identity/expression are not accepted. The earlier synthetic
 Linux JNI smoke is historical evidence, not proof this preview ran on Android.
 Do not deliver a com.bilingify.readest update, uninstall the existing reader,
 erase data, claim migration, publish as finished or invent background test runs.
+
+## Parallel checkpoint reconciliation
+
+During the guarded save, PREVIEW-CODEX/002 already referred to source-only branch
+building-hub/codex-preview-isolation-20261109 at
+3f4bf2592371d041835052d4b0af71be69a7ff6d. That checkpoint appeared after the initial
+read and had 20 static/mock tests, without an SDK build or device acceptance.
+The branch is preserved, not reset or merged blindly. Its extra APK callback,
+missing-manifest and binary autoVerify cases were audited. Four wrapper-level
+regressions were added here; the autoVerify variants failed before their fix,
+then all 26 safety tests passed. Queries remain distinct from registrations.
+
+Both approaches isolate inherited callbacks. This branch deliberately registers
+no external URI while owned OAuth clients are unconfigured; it also includes the
+activity/codegen bridges, frontend branding, account/update guards and executed
+frontend checks. Live saves use CODEX-VALIDATION/001 to avoid reusing the other
+conversation's event ID. No claim is made that both branch histories were merged.

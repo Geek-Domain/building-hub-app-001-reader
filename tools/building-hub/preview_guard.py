@@ -71,6 +71,13 @@ def check_manifest_dump(dump: str) -> None:
             elements.append((depth, element.group(2)))
         if not any(name == "intent-filter" for _, name in elements):
             continue
+        if ':autoVerify' in line:
+            boolean = re.search(r':autoVerify(?:\([^)]*\))?\s*=\s*'
+                                r'(?:\(type [^)]+\))?\s*("[^"]*"|\S+)', line)
+            value = boolean.group(1).strip('"').lower() if boolean else ''
+            is_false = value in ('false', '0') or (
+                bool(re.fullmatch(r'0x[0-9a-f]+', value)) and int(value, 16) == 0)
+            require(is_false, 'UNSAFE: preview manifest declares a verified app link')
         for attribute, allowed in (("scheme", ("content", "file")), ("host", ("*",))):
             values = re.findall(r":" + attribute + r"(?:\([^)]*\))?=\"([^\"]*)\"", line)
             require(all(v in allowed for v in values),

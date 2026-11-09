@@ -45,6 +45,33 @@ class PreviewGateTests(unittest.TestCase):
         self.assertEqual(result["arm64LibraryCount"], 1)
         self.assertEqual(result["gate"], "STATIC_PREVIEW_APK_VERIFIED")
 
+    def test_rejects_inherited_callback_in_actual_apk_gate(self):
+        self.outputs[2] = ('E: manifest\n  E: application\n    E: activity\n'
+                           '      E: intent-filter\n        E: data\n'
+                           '          A: android:scheme(0x01010027)="readest"')
+        with self.assertRaisesRegex(GateError, 'external URI'):
+            self.execute()
+
+    def test_rejects_missing_merged_manifest_in_actual_apk_gate(self):
+        self.outputs[2] = 'Verification successful'
+        with self.assertRaisesRegex(GateError, 'manifest'):
+            self.execute()
+
+    def test_rejects_verified_links_in_actual_apk_gate(self):
+        # Also cover the binary boolean spelling printed by real AAPT2.
+        for value in ['true', '"true"', '(type 0x12)0xffffffff', '(type 0x12)0x1']:
+            with self.subTest(value=value), self.assertRaisesRegex(GateError, 'verified app link'):
+                self.outputs[2] = ('E: manifest\n  E: application\n    E: activity\n'
+                                   '      E: intent-filter\n'
+                                   '        A: android:autoVerify(0x010104ee)=' + value)
+                self.execute()
+
+    def test_accepts_explicitly_unverified_book_filter_in_actual_apk_gate(self):
+        self.outputs[2] = ('E: manifest\n  E: application\n    E: activity\n'
+                           '      E: intent-filter\n'
+                           '        A: android:autoVerify(0x010104ee)=(type 0x12)0x0')
+        self.assertEqual(self.execute()['previewId'], PREVIEW_ID)
+
     def test_rejects_installed_baseline_id(self):
         self.outputs[0] = GOOD_BADGE.replace(PREVIEW_ID, "com.bilingify.readest")
         with self.assertRaisesRegex(GateError, "UNSAFE"):
