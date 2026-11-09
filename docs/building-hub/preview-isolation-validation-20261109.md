@@ -58,11 +58,30 @@ package gate is not a substitute for them.
 ## Exact next execution
 
 Use the existing Windows checkout and preserve its uncommitted work and credentials.
-Fetch this branch into an isolated owned worktree. Inspect
-`apps/readest-app/scripts/worktree-new.ts` before using it: the upstream helper may
-base new work on `origin/main` and share generated paths, neither of which should
-silently replace this pinned preview base or mutate another checkout's Android gen.
-Use an isolated generated Android directory and confirm its physical path.
+Fetch this branch into an isolated owned worktree. Inspection of the pinned
+`apps/readest-app/scripts/worktree-new.ts` confirmed that it force-removes an
+existing destination, rebases onto `origin/main`, runs Android init without the
+preview overlay, restores Readest icons, and shares build/signing paths. Do not
+run it unchanged for this task. The user's non-destructive pinned-source
+instruction takes precedence over the upstream preference for that helper.
+
+On the PC, first inspect `git status --short`, `git worktree list --porcelain`
+and local branch/path collisions. Then fetch this branch and use a fresh owned
+worktree with its exact verified commit, without reset/rebase/force. Example:
+
+```powershell
+$repo = 'C:/Users/Vibes/Documents/Building-Hub/app-001-reader'
+$dest = 'C:/Users/Vibes/Documents/Building-Hub/app-001-preview-codex'
+git -C $repo fetch origin building-hub/codex-preview-isolation-20261109
+# Only after confirming destination and local branch do not already exist:
+git -C $repo worktree add -b building-hub/codex-preview-build-20261109 $dest origin/building-hub/codex-preview-isolation-20261109
+```
+
+Stop on a collision or unexpected branch head; preserve all existing work.
+Initialise pinned submodules, install frozen dependencies and prepare vendors
+using the existing build guide in the new worktree. Keep generated Android
+files local to that worktree and do not share generated outputs or signing stores
+through the upstream helper. Do not copy credentials into source or logs.
 
 Follow `android-build.md` with the exact source's frontend export, explicit
 `BUILDING_HUB_PREVIEW=1`, and `--config src-tauri/tauri.preview.conf.json` for both
