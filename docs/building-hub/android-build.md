@@ -1,5 +1,12 @@
 # Reconstructing APP-001 Android packaging
 
+For the current isolated preview, follow
+[preview-package-validation-20261110.md](preview-package-validation-20261110.md).
+Both Android init and build require `BUILDING_HUB_PREVIEW=1` and
+`--config src-tauri/tauri.preview.conf.json`. The baseline commands and branding
+status below are historical and must not be used to package a preview with the
+installed reader's identity.
+
 Use the saved feature branch and pinned submodules. Keep existing sign-ins, signing
 material, installed apps and libraries intact. These commands create an internal
 build; successful packaging does not establish device acceptance.

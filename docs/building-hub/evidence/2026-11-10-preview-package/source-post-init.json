@@ -1,0 +1,7 @@
+{
+  "baselineId": "com.bilingify.readest",
+  "gate": "SOURCE_PREVIEW_CONFIG_VERIFIED",
+  "label": "Building Hub Reader Preview",
+  "limits": "Does not prove Tauri/Gradle compilation or Android installation",
+  "previewId": "com.geekdomain.buildinghub.reader.preview"
+}

@@ -1,0 +1,16 @@
+        // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      28: invokespecial #403                // Method handleIncomingIntent:(Landroid/content/Intent;)V
+      31: getstatic     #408                // Field android/os/Build$VERSION.SDK_INT:I
+      34: bipush        21
+      36: if_icmplt     59
+      39: aload_0
+      40: new           #410                // class android/app/ActivityManager$TaskDescription
+      43: dup
+      44: aload_0
+      45: ldc_w         #411                // int 2131755036
+      48: invokevirtual #414                // Method getString:(I)Ljava/lang/String;
+      51: aconst_null
+      52: iconst_0
+      53: invokespecial #417                // Method android/app/ActivityManager$TaskDescription."<init>":(Ljava/lang/String;Landroid/graphics/Bitmap;I)V
+      56: invokevirtual #421                // Method setTaskDescription:(Landroid/app/ActivityManager$TaskDescription;)V
+      59: getstatic     #

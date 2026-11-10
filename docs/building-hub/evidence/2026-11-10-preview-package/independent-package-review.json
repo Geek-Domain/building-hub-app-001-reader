@@ -1,0 +1,105 @@
+{
+  "gate": "INDEPENDENT_ACTUAL_APK_MANIFEST_RESOURCES_AND_COMPILED_ACTIVITY_VERIFIED",
+  "apkSha256": "360544ac3348edc1d2bfb77fcb971e134ae45cdc114c81c2be68a52fb7558243",
+  "apkBytes": 245473615,
+  "application": {
+    "theme": "@0x7f110271",
+    "label": "Building Hub Reader Preview",
+    "icon": "@0x7f080082",
+    "debuggable": "true",
+    "hardwareAccelerated": "true",
+    "largeHeap": "true",
+    "extractNativeLibs": "false",
+    "fullBackupContent": "@0x7f130007",
+    "usesCleartextTraffic": "true",
+    "roundIcon": "@0x7f080082",
+    "appComponentFactory": "androidx.core.app.CoreComponentFactory",
+    "dataExtractionRules": "@0x7f130008",
+    "enableOnBackInvokedCallback": "false"
+  },
+  "launcher": {
+    "label": "Building Hub Reader Preview",
+    "name": "com.bilingify.readest.MainActivity",
+    "exported": "true",
+    "launchMode": "2",
+    "configChanges": "0x00000ff4",
+    "hardwareAccelerated": "true"
+  },
+  "providerAuthorities": [
+    "com.geekdomain.buildinghub.reader.preview.fileprovider",
+    "com.geekdomain.buildinghub.reader.preview.androidx-startup",
+    "com.geekdomain.buildinghub.reader.preview.SentryInitProvider",
+    "com.geekdomain.buildinghub.reader.preview.SentryPerformanceProvider",
+    "com.geekdomain.buildinghub.reader.preview.SentryNdkPreloadProvider"
+  ],
+  "recordAudioPermissionPresent": true,
+  "externalCallbackRegistrations": [],
+  "backupExclusions": {
+    "personal_voice_backup": {
+      "tag": "full-backup-content",
+      "attrs": {},
+      "children": [
+        {
+          "tag": "exclude",
+          "attrs": {
+            "domain": "root",
+            "path": "app_webview/"
+          },
+          "children": []
+        }
+      ]
+    },
+    "personal_voice_extraction": {
+      "tag": "data-extraction-rules",
+      "attrs": {},
+      "children": [
+        {
+          "tag": "cloud-backup",
+          "attrs": {},
+          "children": [
+            {
+              "tag": "exclude",
+              "attrs": {
+                "domain": "root",
+                "path": "app_webview/"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "tag": "device-transfer",
+          "attrs": {},
+          "children": [
+            {
+              "tag": "exclude",
+              "attrs": {
+                "domain": "root",
+                "path": "app_webview/"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "previewResources": {
+    "iconRoot": "vector",
+    "splashRoot": "layer-list",
+    "themeWindowBackground": "@drawable/building_hub_preview_splash"
+  },
+  "compiledActivityHierarchy": [
+    "public final class com.bilingify.readest.MainActivity extends com.bilingify.readest.TauriActivity implements com.readest.native_bridge.KeyDownInterceptor {",
+    "public abstract class com.bilingify.readest.TauriActivity extends com.geekdomain.buildinghub.reader.preview.TauriActivity {",
+    "public abstract class com.geekdomain.buildinghub.reader.preview.TauriActivity extends com.geekdomain.buildinghub.reader.preview.WryActivity {"
+  ],
+  "compiledTaskLabelEvidence": [
+    "45: invokevirtual #414                // Method getPackageManager:()Landroid/content/pm/PackageManager;",
+    "49: invokevirtual #418                // Method getApplicationInfo:()Landroid/content/pm/ApplicationInfo;",
+    "52: invokevirtual #424                // Method android/content/pm/PackageManager.getApplicationLabel:(Landroid/content/pm/ApplicationInfo;)Ljava/lang/CharSequence;",
+    "60: invokespecial #430                // Method android/app/ActivityManager$TaskDescription.\"<init>\":(Ljava/lang/String;Landroid/graphics/Bitmap;I)V",
+    "63: invokevirtual #434                // Method setTaskDescription:(Landroid/app/ActivityManager$TaskDescription;)V"
+  ],
+  "limits": "Static actual APK manifest/resource checks and local compiled JVM activity bytecode inspection. No device installation, permission flow, Recents rendering, voice quality, privacy or full transitive licensing acceptance."
+}

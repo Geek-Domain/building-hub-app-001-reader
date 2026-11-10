@@ -1,0 +1,28 @@
+ult:(Landroidx/activity/ComponentActivity;Landroidx/activity/SystemBarStyle;Landroidx/activity/SystemBarStyle;ILjava/lang/Object;)V
+      11: aload_0
+      12: aload_1
+      13: invokespecial #390                // Method com/bilingify/readest/TauriActivity.onCreate:(Landroid/os/Bundle;)V
+      16: aload_0
+      17: aload_0
+      18: invokevirtual #394                // Method getIntent:()Landroid/content/Intent;
+      21: dup
+      22: ldc_w         #396                // String getIntent(...)
+      25: invokestatic  #399                // Method kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue:(Ljava/lang/Object;Ljava/lang/String;)V
+      28: invokespecial #403                // Method handleIncomingIntent:(Landroid/content/Intent;)V
+      31: getstatic     #408                // Field android/os/Build$VERSION.SDK_INT:I
+      34: bipush        21
+      36: if_icmplt     66
+      39: aload_0
+      40: new           #410                // class android/app/ActivityManager$TaskDescription
+      43: dup
+      44: aload_0
+      45: invokevirtual #414                // Method getPackageManager:()Landroid/content/pm/PackageManager;
+      48: aload_0
+      49: invokevirtual #418                // Method getApplicationInfo:()Landroid/content/pm/ApplicationInfo;
+      52: invokevirtual #424                // Method android/content/pm/PackageManager.getApplicationLabel:(Landroid/content/pm/ApplicationInfo;)Ljava/lang/CharSequence;
+      55: invokevirtual #427                // Method java/lang/Object.toString:()Ljava/lang/String;
+      58: aconst_null
+      59: iconst_0
+      60: invokespecial #430                // Method android/app/ActivityManager$TaskDescription."<init>":(Ljava/lang/String;Landroid/graphics/Bitmap;I)V
+      63: invokevirtual #434                // Method setTaskDescription:(Landroid/app/ActivityManager$TaskDescription;)V
+      66: getstatic     #

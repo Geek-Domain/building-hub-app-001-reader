@@ -1,0 +1,10 @@
+{
+  "apkSha256": "360544ac3348edc1d2bfb77fcb971e134ae45cdc114c81c2be68a52fb7558243",
+  "appLabel": "Building Hub Reader Preview",
+  "arm64LibraryCount": 7,
+  "gate": "STATIC_PREVIEW_APK_VERIFIED",
+  "limits": "Not a device, voice quality, privacy or runtime acceptance test",
+  "previewId": "com.geekdomain.buildinghub.reader.preview",
+  "signerCertSha256": "e1b80c9c207441cb389dc24332cf5d999bca6b8167986944138e40daf75c36c9",
+  "sizeBytes": 245473615
+}

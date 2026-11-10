@@ -1,0 +1,78 @@
+{
+  "licenses": [
+    {
+      "path": "assets/licenses/ONNXRUNTIME_LICENSE.txt",
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+      "bytes": 1073
+    },
+    {
+      "path": "assets/licenses/PERSONAL_VOICE_NOTICES.txt",
+      "sha256": "22315d20a115592797804c83e5008219df5f24646ba08cba1686efe46c59e6a5",
+      "bytes": 1611
+    },
+    {
+      "path": "assets/licenses/READEST_AGPL-3.0.txt",
+      "sha256": "57c8ff33c9c0cfc3ef00e650a1cc910d7ee479a8bc509f6c9209a7c2a11399d6",
+      "bytes": 34520
+    },
+    {
+      "path": "assets/licenses/SHERPA_ONNX_LICENSE.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    }
+  ],
+  "nativeLibraries": [
+    {
+      "path": "lib/arm64-v8a/libonnxruntime.so",
+      "sha256": "33847ad43bffe204699fd4a27f7f3603452a8cdaf2f9a44983a0bc31ffcf2da1",
+      "bytes": 22249560,
+      "loadAlignments": [16384, 16384, 16384, 16384]
+    },
+    {
+      "path": "lib/arm64-v8a/libreadestlib.so",
+      "sha256": "9f162d3a61dfbcb238440195a9ffdb36b39dcd9f26dacc6fda803c27efe42ca7",
+      "bytes": 198634600,
+      "loadAlignments": [16384, 16384, 16384, 16384]
+    },
+    {
+      "path": "lib/arm64-v8a/libsentry-android.so",
+      "sha256": "8bffcf0d92b840f418f8f8d9356662475e1eac518143e5d4cf65ee5762a01df7",
+      "bytes": 18280,
+      "loadAlignments": [16384, 16384]
+    },
+    {
+      "path": "lib/arm64-v8a/libsentry.so",
+      "sha256": "4cc7fe8257686a2708624ea7edc1194ca4a0b06b6ae050076e5d8c6651834980",
+      "bytes": 773984,
+      "loadAlignments": [16384, 16384, 16384]
+    },
+    {
+      "path": "lib/arm64-v8a/libsherpa-onnx-c-api.so",
+      "sha256": "0eadae93c4d595a26584d7eebde7b397b9a36d01eee3ebc7262e0d34df2fce10",
+      "bytes": 4303136,
+      "loadAlignments": [16384, 16384, 16384]
+    },
+    {
+      "path": "lib/arm64-v8a/libsherpa-onnx-cxx-api.so",
+      "sha256": "de94e0952a124eb22e86d754e11aa0489a065affc837911a8ed5e7fd843baad6",
+      "bytes": 272848,
+      "loadAlignments": [16384, 16384, 16384]
+    },
+    {
+      "path": "lib/arm64-v8a/libsherpa-onnx-jni.so",
+      "sha256": "5db8f89f12b2c900a98c9e01e00c475c59db35e9437a62e36e27839ec48b5575",
+      "bytes": 4609320,
+      "loadAlignments": [16384, 16384, 16384]
+    }
+  ],
+  "pinnedRuntimeLibraries": [
+    "lib/arm64-v8a/libonnxruntime.so",
+    "lib/arm64-v8a/libsherpa-onnx-c-api.so",
+    "lib/arm64-v8a/libsherpa-onnx-cxx-api.so",
+    "lib/arm64-v8a/libsherpa-onnx-jni.so"
+  ],
+  "modelWeightFiles": [],
+  "audioAssets": ["assets/silence.mp3"],
+  "gate": "ARM64_ELF_PINNED_RUNTIME_AND_NOTICE_ASSETS_VERIFIED",
+  "limits": "Static payload check. Does not establish device runtime, voice identity or privacy acceptance."
+}

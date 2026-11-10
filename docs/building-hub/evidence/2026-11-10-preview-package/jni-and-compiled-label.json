@@ -1,0 +1,60 @@
+{
+  "gate": "PACKAGED_JNI_DEPENDENCIES_AND_COMPILED_LABEL_VERIFIED",
+  "jniExports": [
+    "Java_com_geekdomain_buildinghub_reader_preview_RustWebChromeClient_onGeolocationPermissionRequestNative",
+    "Java_com_geekdomain_buildinghub_reader_preview_RustWebChromeClient_onPermissionRequestNative",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_assetLoaderDomain",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_handleReceivedTitle",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_handleRequest",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_ipc",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onCreate",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onDestroy",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onEval",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onFirstActivityCreate",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onFirstActivityCreateWry",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onLowMemory",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onNewIntent",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onPageLoaded",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onPageLoading",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onPause",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onResume",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onStart",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onStop",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onWebviewDestroy",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_onWindowFocusChanged",
+    "Java_com_geekdomain_buildinghub_reader_preview_Rust_shouldOverride"
+  ],
+  "nativeDependencies": {
+    "libonnxruntime.so": ["libdl.so", "liblog.so", "libm.so", "libc.so"],
+    "libreadestlib.so": ["libdl.so", "liblog.so", "libandroid.so", "libm.so", "libc.so"],
+    "libsentry-android.so": ["libsentry.so", "libm.so", "libdl.so", "libc.so"],
+    "libsentry.so": ["libdl.so", "liblog.so", "libm.so", "libc.so"],
+    "libsherpa-onnx-c-api.so": [
+      "libandroid.so",
+      "liblog.so",
+      "libonnxruntime.so",
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libsherpa-onnx-cxx-api.so": [
+      "libsherpa-onnx-c-api.so",
+      "libandroid.so",
+      "liblog.so",
+      "libonnxruntime.so",
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libsherpa-onnx-jni.so": [
+      "libandroid.so",
+      "liblog.so",
+      "libonnxruntime.so",
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ]
+  },
+  "compiledRecentsLabel": "Application manifest label through PackageManager.getApplicationLabel",
+  "limits": "Compiled-call verification, not physical Recents rendering or installation."
+}

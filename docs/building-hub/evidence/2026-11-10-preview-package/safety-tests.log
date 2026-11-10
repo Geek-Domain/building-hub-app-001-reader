@@ -1,0 +1,31 @@
+test_accepts_explicitly_unverified_book_filter_in_actual_apk_gate (test_preview_guard.PreviewGateTests.test_accepts_explicitly_unverified_book_filter_in_actual_apk_gate) ... ok
+test_rejects_corrupt_zip (test_preview_guard.PreviewGateTests.test_rejects_corrupt_zip) ... ok
+test_rejects_inherited_callback_in_actual_apk_gate (test_preview_guard.PreviewGateTests.test_rejects_inherited_callback_in_actual_apk_gate) ... ok
+test_rejects_installed_baseline_id (test_preview_guard.PreviewGateTests.test_rejects_installed_baseline_id) ... ok
+test_rejects_missing_certificate (test_preview_guard.PreviewGateTests.test_rejects_missing_certificate) ... ok
+test_rejects_missing_merged_manifest_in_actual_apk_gate (test_preview_guard.PreviewGateTests.test_rejects_missing_merged_manifest_in_actual_apk_gate) ... ok
+test_rejects_missing_signing_scheme (test_preview_guard.PreviewGateTests.test_rejects_missing_signing_scheme) ... ok
+test_rejects_no_arm64_lib (test_preview_guard.PreviewGateTests.test_rejects_no_arm64_lib) ... ok
+test_rejects_old_launcher_label (test_preview_guard.PreviewGateTests.test_rejects_old_launcher_label) ... ok
+test_rejects_tool_failure (test_preview_guard.PreviewGateTests.test_rejects_tool_failure) ... ok
+test_rejects_verified_links_in_actual_apk_gate (test_preview_guard.PreviewGateTests.test_rejects_verified_links_in_actual_apk_gate) ... ok
+test_rejects_wrong_id (test_preview_guard.PreviewGateTests.test_rejects_wrong_id) ... ok
+test_rejects_zipalign_failure (test_preview_guard.PreviewGateTests.test_rejects_zipalign_failure) ... ok
+test_source_contract (test_preview_guard.PreviewGateTests.test_source_contract) ... ok
+test_source_contract_rejects_unsafe_gradle (test_preview_guard.PreviewGateTests.test_source_contract_rejects_unsafe_gradle) ... ok
+test_valid_preview (test_preview_guard.PreviewGateTests.test_valid_preview) ... ok
+test_package_gate_accepts_book_schemes_and_retained_implementation_namespace (test_preview_isolation.PreviewIsolationTests.test_package_gate_accepts_book_schemes_and_retained_implementation_namespace) ... ok
+test_package_gate_does_not_confuse_browser_visibility_queries_with_link_claims (test_preview_isolation.PreviewIsolationTests.test_package_gate_does_not_confuse_browser_visibility_queries_with_link_claims) ... ok
+test_package_gate_rejects_any_external_callback_scheme (test_preview_isolation.PreviewIsolationTests.test_package_gate_rejects_any_external_callback_scheme) ... ok
+test_package_gate_rejects_inherited_web_host (test_preview_isolation.PreviewIsolationTests.test_package_gate_rejects_inherited_web_host) ... ok
+test_package_gate_rejects_missing_manifest_evidence (test_preview_isolation.PreviewIsolationTests.test_package_gate_rejects_missing_manifest_evidence) ... ok
+test_preview_bridge_preserves_custom_activity_and_matches_generated_package (test_preview_isolation.PreviewIsolationTests.test_preview_bridge_preserves_custom_activity_and_matches_generated_package) ... ok
+test_preview_codegen_resolves_build_config_from_the_unchanged_gradle_namespace (test_preview_isolation.PreviewIsolationTests.test_preview_codegen_resolves_build_config_from_the_unchanged_gradle_namespace) ... ok
+test_preview_overlay_disables_inherited_link_registration_and_updates (test_preview_isolation.PreviewIsolationTests.test_preview_overlay_disables_inherited_link_registration_and_updates) ... ok
+test_preview_uses_original_neutral_icon_and_splash_theme (test_preview_isolation.PreviewIsolationTests.test_preview_uses_original_neutral_icon_and_splash_theme) ... ok
+test_removes_external_callbacks_preserves_books_launcher_and_private_provider (test_preview_isolation.PreviewIsolationTests.test_removes_external_callbacks_preserves_books_launcher_and_private_provider) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 0.011s
+
+OK

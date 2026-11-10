@@ -1,5 +1,11 @@
 # APP-001: isolated Android preview, 9 November 2026
 
+Historical preparation checkpoint. Current validation and source pointers are in
+[preview-package-validation-20261110.md](preview-package-validation-20261110.md).
+The validation branch adds isolated callbacks, neutral preview branding and
+unconfigured account/update guards. The older unresolved warnings below describe
+this earlier commit, not the current source. Device acceptance remains separate.
+
 ## Scope and verification status
 Source-only preparation on independent branch `building-hub/safe-preview-20261109`, forked from remote `42afea3a4109c6fd3be89f59b5381ad82a363b47`. The original `building-hub/offline-inference-20261109` and installed baseline are untouched. This is **NOT** an Android build or device acceptance.
 

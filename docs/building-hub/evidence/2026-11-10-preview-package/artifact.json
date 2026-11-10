@@ -1,0 +1,22 @@
+{
+  "apkSha256": "360544ac3348edc1d2bfb77fcb971e134ae45cdc114c81c2be68a52fb7558243",
+  "appLabel": "Building Hub Reader Preview",
+  "arm64LibraryCount": 7,
+  "gate": "STATIC_PREVIEW_APK_VERIFIED",
+  "limits": "Not a device, voice quality, privacy or runtime acceptance test",
+  "previewId": "com.geekdomain.buildinghub.reader.preview",
+  "signerCertSha256": "e1b80c9c207441cb389dc24332cf5d999bca6b8167986944138e40daf75c36c9",
+  "sizeBytes": 245473615,
+  "sourceCommit": "70094b6522cc13b0190ec94e946733c007519348",
+  "sourceTree": "7447a8716002bf2562b8f06846bd4c03af6b031d",
+  "localBuildCommit": "7bba1a2a92224bcd756f06259381bd2bc77adfa4",
+  "branch": "building-hub/codex-preview-validation-20261110",
+  "artifactFilename": "APP001_Reader_Preview_20261110_arm64.apk",
+  "libraryFileId": "libfile_8a88e2ef5f288191a48d623fca0bf82c",
+  "artifactUrl": "https://chatgpt.com/library?file_id=libfile_8a88e2ef5f288191a48d623fca0bf82c&account_id=personal",
+  "saved": true,
+  "deviceResults": [],
+  "deviceAcceptance": "BLOCKED: no connected Android/Windows runner",
+  "event": "APP-001/2026-11-10/PREVIEW-APK/001",
+  "verifiedUtc": "2026-11-10T04:17:24.565533+00:00"
+}
