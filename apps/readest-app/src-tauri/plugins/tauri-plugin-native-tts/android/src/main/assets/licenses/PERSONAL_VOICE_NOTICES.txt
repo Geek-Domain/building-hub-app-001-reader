@@ -1,0 +1,35 @@
+APP-001 personal voice runtime notices
+
+Readest
+This application is based on Readest (https://github.com/readest/readest).
+Readest is distributed under the GNU Affero General Public License, version 3
+or, at your option, any later version. See READEST_AGPL-3.0.txt.
+Existing Readest and dependency attributions continue to apply.
+
+sherpa-onnx 2.0.1
+Source: https://github.com/k2-fsa/sherpa-onnx
+Pinned upstream revision: af2d8d81dbfa61c4cea4c568da78f3982edca005
+Licence: Apache License 2.0; see SHERPA_ONNX_LICENSE.txt.
+Upstream LICENSE blob: d645695673349e3947e8e5ae42332d0ac3164cd7
+The upstream root NOTICE path was not present at this revision.
+
+ONNX Runtime 1.28.2
+Copyright (c) Microsoft Corporation
+Source: https://github.com/microsoft/onnxruntime
+Release v1.28.2 revision: 33ca9628233dc8f002435e868d4c2e9f82766ca1
+Licence: MIT; see ONNXRUNTIME_LICENSE.txt.
+Upstream LICENSE blob: 48bc6bb4996ac924359e8e28b9ae88970e5ed3fc
+The pinned sherpa-onnx Android aarch64 build selects ONNX Runtime 1.28.2.
+The checked arm64-v8a library reports VERS_1.28.2 and 1.28.2.
+This identifies the release for licence matching; it does not establish
+a reproducible upstream source build of the precompiled binary.
+
+Runtime archive
+sherpa-onnx-2.0.1.aar
+SHA256: a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7
+
+Scope
+These assets cover the known newly added personal voice runtime licence texts.
+They are not a complete transitive dependency or release compliance audit.
+Models and private voice samples are not bundled by this notice addition.
+Model licences and download terms require their own assessment.
