@@ -536,6 +536,17 @@ describe('TTSController', () => {
   });
 
   describe('setLang', () => {
+    test('keeps a ready phone engine when a remembered hosted voice cannot read the language', async () => {
+      const c = new TTSController(createMockAppService(true), mockView);
+      vi.mocked(c.ttsEdgeClient.init).mockResolvedValue(false);
+      await c.init();
+      c.ttsClient = c.ttsReadestClient;
+      c.ttsReadestVoices = [];
+      await c.setLang('en');
+      expect(c.ttsClient).toBe(c.ttsNativeClient);
+      await c.shutdown();
+    });
+
     test('sets ttsLang and calls setPrimaryLang', async () => {
       await controller.init();
       await controller.setLang('zh');
@@ -598,6 +609,35 @@ describe('TTSController', () => {
       controller.state = 'playing';
       controller.error(new Error('test'));
       expect(controller.state).toBe('stopped');
+    });
+
+    test('terminal errors retain the missing-local-voice reason for the player', async () => {
+      const ended = vi.fn();
+      controller.addEventListener('tts-session-ended', ended);
+      controller.error(new Error('NO_LOCAL_VOICE_AVAILABLE'));
+      await Promise.resolve();
+      expect(ended.mock.calls[0]?.[0].detail).toEqual({
+        reason: 'error',
+        message: 'NO_LOCAL_VOICE_AVAILABLE',
+      });
+    });
+
+    test('a failed synthesis preserves its reason instead of silently ending playback', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      const ended = vi.fn();
+      controller.addEventListener('tts-session-ended', ended);
+      vi.mocked(controller.ttsClient.speak).mockImplementation(async function* () {
+        yield { code: 'error', message: 'ONLINE_VOICE_DISABLED' };
+      });
+      speakingControllers.push(controller);
+      void controller.speak('<speak>Hello</speak>');
+      await vi.waitFor(() => {
+        expect(ended.mock.calls[0]?.[0].detail).toEqual({
+          reason: 'error',
+          message: 'ONLINE_VOICE_DISABLED',
+        });
+      });
     });
 
     test('error preserves state for AbortError (DOMException-style)', () => {

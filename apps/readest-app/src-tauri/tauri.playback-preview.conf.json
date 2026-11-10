@@ -1,0 +1,19 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Building Hub Reader Playback Fix",
+  "identifier": "com.geekdomain.buildinghub.reader.preview.playback",
+  "build": {
+    "beforeBuildCommand": ""
+  },
+  "plugins": {
+    "deep-link": {
+      "mobile": [],
+      "desktop": {
+        "schemes": []
+      }
+    },
+    "updater": {
+      "endpoints": []
+    }
+  }
+}

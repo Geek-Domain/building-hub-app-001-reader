@@ -18,6 +18,8 @@ from pathlib import Path
 PREVIEW_ID = "com.geekdomain.buildinghub.reader.preview"
 BASELINE_ID = "com.bilingify.readest"
 PREVIEW_LABEL = "Building Hub Reader Preview"
+PLAYBACK_REPAIR_ID = PREVIEW_ID + ".playback"
+PLAYBACK_REPAIR_LABEL = "Building Hub Reader Playback Fix"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
@@ -84,18 +86,21 @@ def check_manifest_dump(dump: str) -> None:
                     "UNSAFE: preview manifest claims an external URI " + attribute)
 
 
-def check_source(root: Path) -> dict:
+def check_source(root: Path, playback_repair: bool = False) -> dict:
     base = root / "apps/readest-app/src-tauri"
-    overlay = json.loads((base / "tauri.preview.conf.json").read_text(encoding="utf-8"))
+    preview_id = PLAYBACK_REPAIR_ID if playback_repair else PREVIEW_ID
+    preview_label = PLAYBACK_REPAIR_LABEL if playback_repair else PREVIEW_LABEL
+    overlay_name = "tauri.playback-preview.conf.json" if playback_repair else "tauri.preview.conf.json"
+    overlay = json.loads((base / overlay_name).read_text(encoding="utf-8"))
     primary = json.loads((base / "tauri.conf.json").read_text(encoding="utf-8"))
     gradle = (base / "gen/android/app/build.gradle.kts").read_text(encoding="utf-8")
     manifest = (base / "gen/android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
     require(primary.get("identifier") == BASELINE_ID, "Baseline Tauri app ID unexpectedly changed")
-    require(overlay.get("identifier") == PREVIEW_ID, "Preview Tauri ID does not match safe parallel package")
-    require(overlay.get("productName") == PREVIEW_LABEL, "Preview product label mismatch")
+    require(overlay.get("identifier") == preview_id, "Preview Tauri ID does not match safe parallel package")
+    require(overlay.get("productName") == preview_label, "Preview product label mismatch")
     require('System.getenv("BUILDING_HUB_PREVIEW") == "1"' in gradle,
             "Gradle lacks explicit BUILDING_HUB_PREVIEW opt-in")
-    require(f'"{PREVIEW_ID}"' in gradle and f'"{BASELINE_ID}"' in gradle,
+    require(f'"{preview_id}"' in gradle and f'"{BASELINE_ID}"' in gradle,
             "Gradle applicationId mapping incomplete")
     require('namespace = "com.bilingify.readest"' in gradle,
             "Kotlin namespace changed unexpectedly")
@@ -112,8 +117,17 @@ def check_source(root: Path) -> dict:
             "Preview inherits upstream update endpoints")
     require('"prepare-manifest"' in gradle and 'manifest.srcFile' in gradle,
             "Preview manifest isolation is not wired into Gradle")
-    return {"gate": "SOURCE_PREVIEW_CONFIG_VERIFIED", "previewId": PREVIEW_ID,
-            "baselineId": BASELINE_ID, "label": PREVIEW_LABEL,
+    if playback_repair:
+        require('val isBuildingHubPlaybackRepair = isBuildingHubPreview &&' in gradle and
+                'System.getenv("BUILDING_HUB_PLAYBACK_REPAIR") == "1"' in gradle,
+                "Playback repair lacks both explicit opt-in flags")
+        require('if (isBuildingHubPlaybackRepair) "src/buildingHubPlaybackRepair/java"' in gradle,
+                "Playback repair Java adapter selection missing")
+        require(overlay.get("build", {}).get("beforeBuildCommand") == "" and
+                overlay.get("plugins", {}).get("deep-link", {}).get("desktop", {}).get("schemes") == [],
+                "Playback repair inherits build commands or desktop callback schemes")
+    return {"gate": "SOURCE_PREVIEW_CONFIG_VERIFIED", "previewId": preview_id,
+            "baselineId": BASELINE_ID, "label": preview_label,
             "limits": "Does not prove Tauri/Gradle compilation or Android installation"}
 
 
@@ -127,7 +141,10 @@ def invoke(args: list[str]) -> str:
     return proc.stdout + "\n" + proc.stderr
 
 
-def check_apk(apk: Path, aapt2: str, apksigner: str, zipalign: str) -> dict:
+def check_apk(apk: Path, aapt2: str, apksigner: str, zipalign: str,
+              playback_repair: bool = False) -> dict:
+    preview_id = PLAYBACK_REPAIR_ID if playback_repair else PREVIEW_ID
+    preview_label = PLAYBACK_REPAIR_LABEL if playback_repair else PREVIEW_LABEL
     require(apk.is_file(), f"APK not found: {apk}")
     try:
         with zipfile.ZipFile(apk) as archive:
@@ -143,10 +160,10 @@ def check_apk(apk: Path, aapt2: str, apksigner: str, zipalign: str) -> dict:
     got_id = match.group(1)
     require(got_id != BASELINE_ID,
             "UNSAFE: APK still uses the installed reader applicationId; do not install")
-    require(got_id == PREVIEW_ID, f"Unexpected APK applicationId: {got_id}")
+    require(got_id == preview_id, f"Unexpected APK applicationId: {got_id}")
     label = re.search(r"(?m)^application-label:'([^']+)'", badge)
-    require(label is not None and label.group(1) == PREVIEW_LABEL,
-            "APK launcher label is not Building Hub Reader Preview")
+    require(label is not None and label.group(1) == preview_label,
+            f"APK launcher label is not {preview_label}")
     signing = invoke([apksigner, "verify", "--verbose", "--print-certs", str(apk)])
     require(re.search(r"Verified using v[234] scheme[^\n]*:\s*true", signing, re.I) is not None,
             "APK lacks a verified modern Android signing scheme")
@@ -170,11 +187,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="kind", required=True)
     src = sub.add_parser("source", help="Check source and generated Android ID/label hooks")
+    src.add_argument("--playback-repair", action="store_true")
     src.add_argument("--repo", type=Path, default=Path.cwd())
     prepare = sub.add_parser("prepare-manifest", help="Derive a callback-isolated preview manifest")
     prepare.add_argument("--source", required=True, type=Path)
     prepare.add_argument("--output", required=True, type=Path)
     apk_p = sub.add_parser("apk", help="Fail-closed ID, label, signature, ZIP and 16KiB checks")
+    apk_p.add_argument("--playback-repair", action="store_true")
     apk_p.add_argument("apk", type=Path)
     apk_p.add_argument("--aapt2", required=True)
     apk_p.add_argument("--apksigner", required=True)
@@ -183,11 +202,12 @@ def main(argv: list[str] | None = None) -> int:
     opts = parser.parse_args(argv)
     try:
         if opts.kind == "source":
-            result = check_source(opts.repo)
+            result = check_source(opts.repo, playback_repair=opts.playback_repair)
         elif opts.kind == "prepare-manifest":
             result = prepare_manifest(opts.source, opts.output)
         else:
-            result = check_apk(opts.apk, opts.aapt2, opts.apksigner, opts.zipalign)
+            result = check_apk(opts.apk, opts.aapt2, opts.apksigner, opts.zipalign,
+                               playback_repair=opts.playback_repair)
         data = json.dumps(result, indent=2, sort_keys=True) + "\n"
         if opts.kind == "apk" and opts.report:
             opts.report.parent.mkdir(parents=True, exist_ok=True)

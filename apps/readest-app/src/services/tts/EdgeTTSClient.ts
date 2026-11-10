@@ -1,4 +1,5 @@
 import { EDGE_TTS_PROTOCOL } from '@/libs/edgeTTS';
+import { isBuildingHub } from '@/services/buildingHub';
 import { isTauriAppPlatform } from '@/services/environment';
 import { AppService } from '@/types/system';
 import { BufferedTTSClient } from './BufferedTTSClient';
@@ -45,6 +46,12 @@ export class EdgeTTSClient extends BufferedTTSClient {
   }
 
   override async init(_protocol: EDGE_TTS_PROTOCOL = 'wss'): Promise<boolean> {
+    // A disabled provider is unavailable even when a persistent cache exists.
+    if (isBuildingHub()) {
+      this.voices = [];
+      this.initialized = false;
+      return false;
+    }
     this.voices = await this.#edgeProvider.getAllVoices();
     // The free wss transport is intermittently blocked in browsers;
     // authenticated users fall back to the https proxy route. On Tauri the

@@ -76,9 +76,9 @@ class FakeController extends EventTarget {
     this.state = state;
     this.dispatchEvent(new CustomEvent('tts-state-change', { detail: { state } }));
   }
-  emitEnded(reason: string) {
+  emitEnded(reason: string, message?: string) {
     this.terminated = true;
-    this.dispatchEvent(new CustomEvent('tts-session-ended', { detail: { reason } }));
+    this.dispatchEvent(new CustomEvent('tts-session-ended', { detail: { reason, message } }));
   }
   emitMark(cfi: string) {
     this.dispatchEvent(new CustomEvent('tts-highlight-mark', { detail: { cfi } }));
@@ -193,6 +193,27 @@ describe('TTSSessionManager', () => {
     expect(releaseKeepAlive).toHaveBeenCalled();
     expect(playbackStates.at(-1)?.state).toBe('stopped');
     expect(sessionEvents.at(-1)?.reason).toBe('stopped');
+  });
+
+  test.each([false, true])('a playback failure is visible with detached=%s', async (detached) => {
+    const toast = vi.fn();
+    eventDispatcher.on('toast', toast);
+    try {
+      claim();
+      if (detached) manager.detach('hashA');
+      toast.mockClear();
+      controller.emitEnded('error', 'NO_LOCAL_VOICE_AVAILABLE');
+      await flush();
+      expect(manager.getActiveSession()).toBeNull();
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast.mock.calls[0]?.[0].detail).toMatchObject({
+        type: 'error',
+        message:
+          'No offline voice is available. Add a voice in your device speech settings, then try again.',
+      });
+    } finally {
+      eventDispatcher.off('toast', toast);
+    }
   });
 
   test('sleep timer fires stopActive and is cleared by it', async () => {

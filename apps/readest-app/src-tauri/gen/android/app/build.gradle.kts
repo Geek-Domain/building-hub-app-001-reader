@@ -15,12 +15,21 @@ val tauriProperties = Properties().apply {
     }
 }
 
+val isBuildingHubPreview = System.getenv("BUILDING_HUB_PREVIEW") == "1"
+val isBuildingHubPlaybackRepair = isBuildingHubPreview &&
+    System.getenv("BUILDING_HUB_PLAYBACK_REPAIR") == "1"
+val buildingHubPreviewLabel = if (isBuildingHubPlaybackRepair) {
+    "Building Hub Reader Playback Fix"
+} else {
+    "Building Hub Reader Preview"
+}
+
 android {
     compileSdk = 36
     namespace = "com.bilingify.readest"
     // Derive a separate manifest so the preview never takes the installed
     // reader's OAuth callbacks or web links. The tracked base stays intact.
-    if (System.getenv("BUILDING_HUB_PREVIEW") == "1") {
+    if (isBuildingHubPreview) {
         val previewManifest = layout.buildDirectory.file("generated/buildingHubPreview/AndroidManifest.xml").get().asFile
         providers.exec {
             commandLine(
@@ -31,7 +40,10 @@ android {
             )
         }.result.get().assertNormalExitValue()
         sourceSets.getByName("main").manifest.srcFile(previewManifest)
-        sourceSets.getByName("main").java.srcDir("src/buildingHubPreview/java")
+        sourceSets.getByName("main").java.srcDir(
+            if (isBuildingHubPlaybackRepair) "src/buildingHubPlaybackRepair/java"
+            else "src/buildingHubPreview/java"
+        )
     }
     if (project.findProperty("penFlavor") == "booxPen") {
         // The BOOX Pen SDK and its mmkv dependency both bundle libc++_shared.
@@ -45,14 +57,13 @@ android {
     defaultConfig {
         // Keep an unmistakable launcher label for a parallel preview install.
         // Production/baseline output retains the original resource identifiers.
-        val isBuildingHubPreview = System.getenv("BUILDING_HUB_PREVIEW") == "1"
         manifestPlaceholders["buildingHubAppLabel"] = if (isBuildingHubPreview) {
-            "Building Hub Reader Preview"
+            buildingHubPreviewLabel
         } else {
             "@string/app_name"
         }
         manifestPlaceholders["buildingHubActivityLabel"] = if (isBuildingHubPreview) {
-            "Building Hub Reader Preview"
+            buildingHubPreviewLabel
         } else {
             "@string/main_activity_title"
         }
@@ -79,7 +90,9 @@ android {
         // change the Kotlin namespace above: native classes still use it.
         // Tauri's identifier overlay alone is insufficient because this
         // checked-in Gradle applicationId otherwise overrides the APK identity.
-        applicationId = if (System.getenv("BUILDING_HUB_PREVIEW") == "1") {
+        applicationId = if (isBuildingHubPlaybackRepair) {
+            "com.geekdomain.buildinghub.reader.preview.playback"
+        } else if (isBuildingHubPreview) {
             "com.geekdomain.buildinghub.reader.preview"
         } else {
             "com.bilingify.readest"

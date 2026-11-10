@@ -1,5 +1,13 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'false');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 // Offline: every Edge transport probe rejects.
 let createRejects = true;
@@ -74,6 +82,21 @@ describe('EdgeTTSClient offline cache-only init', () => {
     createRejects = true;
     cacheEnabled = true;
     vi.clearAllMocks();
+  });
+
+  test.each([
+    true,
+    false,
+  ])('keeps Building Hub Edge disabled with cache enabled=%s without asking for auth', async (enabled) => {
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    cacheEnabled = enabled;
+    const { controller, events } = fakeController(false);
+    const client = new EdgeTTSClient(controller, fakeAppService);
+
+    await expect(client.init()).resolves.toBe(false);
+    expect(client.initialized).toBe(false);
+    expect(await client.getAllVoices()).toEqual([]);
+    expect(events).not.toContain('tts-need-auth');
   });
 
   test('initializes cache-only when the probe fails but a cache exists', async () => {

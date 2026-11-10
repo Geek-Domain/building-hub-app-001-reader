@@ -377,12 +377,18 @@ export class TTSController extends EventTarget {
     return this.view?.tts ?? this.#tts;
   }
 
-  #terminate(reason: 'ended' | 'error') {
+  #terminate(reason: 'ended' | 'error', error?: unknown) {
     if (this.#terminated) return;
     this.#terminated = true;
     stopAudioKeepAlive();
+    const message =
+      typeof error === 'string' ? error : error instanceof Error ? error.message : undefined;
     queueMicrotask(() => {
-      this.dispatchEvent(new CustomEvent('tts-session-ended', { detail: { reason } }));
+      this.dispatchEvent(
+        new CustomEvent('tts-session-ended', {
+          detail: { reason, ...(message ? { message } : {}) },
+        }),
+      );
     });
   }
 
@@ -1902,6 +1908,7 @@ export class TTSController extends EventTarget {
           signal,
         );
         let lastCode;
+        let lastErrorMessage: string | undefined;
         // A step mode switched on mid-paragraph still has to stop where the
         // sentence now sounding ends: on its 'end' (engines that speak mark by
         // mark), or else at the next sentence's boundary.
@@ -1918,7 +1925,7 @@ export class TTSController extends EventTarget {
         // waits on the network; the next paragraphs should not).
         const preloadTimer = setTimeout(preloadNext, PRELOAD_NEXT_AFTER_MS);
         signal.addEventListener('abort', () => clearTimeout(preloadTimer), { once: true });
-        for await (const { code, mark } of iter) {
+        for await (const { code, mark, message } of iter) {
           // Anything the iterator yields means the client is done waiting:
           // 'boundary' is the first audible chunk, 'end'/'error' resolve the
           // wait the other way.
@@ -1928,6 +1935,7 @@ export class TTSController extends EventTarget {
             return;
           }
           lastCode = code;
+          if (code === 'error') lastErrorMessage = message;
           if (oneTime || this.state !== 'playing') continue;
           // Once this paragraph is audible: stepping through the next ones is
           // synchronous DOM work that would otherwise sit in the pause before it.
@@ -1981,7 +1989,7 @@ export class TTSController extends EventTarget {
             await this.forward(false, true);
           } else {
             this.#consecutiveSpeakErrors = 0;
-            this.#terminate('error');
+            this.#terminate('error', lastErrorMessage);
             await this.stop();
           }
         } else if (
@@ -1997,7 +2005,7 @@ export class TTSController extends EventTarget {
           // Stop cleanly rather than skip to the end of the book or leave the
           // controls wedged in 'playing'.
           resolve();
-          this.#terminate('error');
+          this.#terminate('error', lastErrorMessage);
           await this.stop();
         }
         resolve();
@@ -2328,7 +2336,13 @@ export class TTSController extends EventTarget {
       (this.ttsClient === this.ttsReadestClient && !speaks(this.ttsReadestVoices)) ||
       (this.ttsClient === this.ttsCustomClient && !speaks(this.ttsCustomVoices))
     ) {
-      this.ttsClient = this.ttsEdgeClient.initialized ? this.ttsEdgeClient : this.ttsWebClient;
+      this.ttsClient =
+        this.#availableClients.find(
+          (client) =>
+            client === this.ttsEdgeClient ||
+            client === this.ttsNativeClient ||
+            client === this.ttsWebClient,
+        ) ?? this.ttsWebClient;
     }
     this.setPrimaryLang(lang);
   }
@@ -2795,7 +2809,7 @@ export class TTSController extends EventTarget {
       return;
     }
     console.error(e);
-    this.#terminate('error');
+    this.#terminate('error', e);
     this.state = 'stopped';
   }
 

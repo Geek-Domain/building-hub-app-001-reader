@@ -160,11 +160,10 @@ export class TTSSessionManager extends EventTarget {
     return session;
   }
 
-  async stopActive(reason: TTSSessionStopReason = 'user'): Promise<void> {
+  async stopActive(reason: TTSSessionStopReason = 'user', failureMessage?: string): Promise<void> {
     const session = this.#session;
     if (!session) return;
     const meta = this.#meta;
-    const wasDetached = !session.controller.isViewAttached;
     // Register before dispatching synchronous events so deletion can join the
     // teardown even after the live slot is cleared below.
     const teardown = this.#shutdownController(session.bookHash, session.controller);
@@ -187,9 +186,14 @@ export class TTSSessionManager extends EventTarget {
         type: 'info',
         timeout: 3000,
       });
-    } else if (reason === 'error' && wasDetached) {
+    } else if (reason === 'error') {
       eventDispatcher.dispatch('toast', {
-        message: `${_('Read aloud stopped')}: ${meta?.title ?? ''}`,
+        message:
+          failureMessage === 'NO_LOCAL_VOICE_AVAILABLE'
+            ? _(
+                'No offline voice is available. Add a voice in your device speech settings, then try again.',
+              )
+            : _('Read aloud stopped. Check the selected voice in Speech settings and try again.'),
         type: 'error',
         timeout: 5000,
       });
@@ -365,8 +369,10 @@ export class TTSSessionManager extends EventTarget {
       eventDispatcher.dispatch('tts-playback-state', { bookKey: session.bookKey, state: mapped });
     };
     this.#onSessionEnded = (e: Event) => {
-      const { reason } = (e as CustomEvent<{ reason: 'ended' | 'error' }>).detail;
-      void this.stopActive(reason);
+      const { reason, message } = (
+        e as CustomEvent<{ reason: 'ended' | 'error'; message?: string }>
+      ).detail;
+      void this.stopActive(reason, message);
     };
     this.#onHighlightMark = (e: Event) => {
       const { cfi } = (e as CustomEvent<{ cfi: string }>).detail;
