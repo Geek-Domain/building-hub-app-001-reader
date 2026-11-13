@@ -1,0 +1,10 @@
+{
+  "nativeBytesBefore": 198805008,
+  "nativeBytesAfter": 144374160,
+  "nativeSha256Before": "bdc991cb6d09badfa6e7b8f62e5c37e736abb16591e10d2312530c35c48ee18f",
+  "nativeSha256After": "fa41e9a8aefe55b452ab33890c03dfa94894e39286bb235ede7e0df4134bcec1",
+  "sourceApkBytes": 245644157,
+  "unsignedApkBytes": 190035916,
+  "nativeAlignment": [16384, 16384, 16384, 16384],
+  "jniAndDynamicDependenciesPreserved": true
+}

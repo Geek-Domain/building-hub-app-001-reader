@@ -1,0 +1,17 @@
+{
+  "apkSha256": "78284c21f412447e3c1a2f96395e2c611153364074210e0cdcace2c66e08ee8c",
+  "appLabel": "Building Hub Reader Playback Fix",
+  "arm64LibraryCount": 7,
+  "gate": "STATIC_PREVIEW_APK_VERIFIED",
+  "limits": "Not a device, voice quality, privacy or runtime acceptance test",
+  "previewId": "com.geekdomain.buildinghub.reader.preview.playback",
+  "signerCertSha256": "4d3c7b7475c71c480c88bf74f6ea312a5712ecafbd9292118b5e2daa73730d2b",
+  "sizeBytes": 190202125,
+  "sourceCommit": "adac51af87743811561da5fa56e99b7210ea00a6",
+  "sourceTree": "6425532046c165138b51a1c27a854f8627d3e205",
+  "localBuildCommit": "aca61bfca9f9712300eb378f89607d27e102e05b",
+  "previousApkBytes": 245473615,
+  "artifactUrl": "https://chatgpt.com/library?file_id=libfile_99923446b4f4819197326e7c9f704a13&account_id=personal",
+  "deviceAcceptance": "PENDING",
+  "event": "APP-001/2026-11-13/PLAYBACK-APK/001"
+}

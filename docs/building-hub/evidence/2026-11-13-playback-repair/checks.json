@@ -1,0 +1,16 @@
+{
+  "fullSuite": [
+    "Test Files  1297 passed | 4 skipped (1301)",
+    "Tests  15880 passed | 16 skipped (15896)",
+    "Duration  180.05s (transform 30.26s, setup 5.24s, import 105.30s, tests 158.32s, environment 133.55s)"
+  ],
+  "nativeBuild": [
+    "Finished `dev` profile [unoptimized] target(s) in 37.78s",
+    "Finished `dev` profile [unoptimized] target(s) in 30.45s",
+    "Finished 1 APK at:",
+    "Finished `dev` profile [unoptimized] target(s) in 4m 44s"
+  ],
+  "frontendExport": "Passed",
+  "lint": "Passed, one pre-existing informational notice",
+  "deviceResults": []
+}

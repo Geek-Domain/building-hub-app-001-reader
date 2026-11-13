@@ -1,0 +1,10 @@
+{
+  "apkSha256": "78284c21f412447e3c1a2f96395e2c611153364074210e0cdcace2c66e08ee8c",
+  "appLabel": "Building Hub Reader Playback Fix",
+  "arm64LibraryCount": 7,
+  "gate": "STATIC_PREVIEW_APK_VERIFIED",
+  "limits": "Not a device, voice quality, privacy or runtime acceptance test",
+  "previewId": "com.geekdomain.buildinghub.reader.preview.playback",
+  "signerCertSha256": "4d3c7b7475c71c480c88bf74f6ea312a5712ecafbd9292118b5e2daa73730d2b",
+  "sizeBytes": 190202125
+}
