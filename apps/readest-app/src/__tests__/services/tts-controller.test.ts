@@ -7,6 +7,7 @@ import { FoliateView } from '@/types/view';
 import { AppService } from '@/types/system';
 
 // --- Mock all heavy dependencies so we never import real TTS clients ---
+const speechFixture = vi.hoisted(() => ({ empty: false }));
 
 vi.mock('@/services/tts/WebSpeechClient', () => ({
   WebSpeechClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
@@ -81,9 +82,11 @@ vi.mock('foliate-js/tts.js', () => ({
     // A section of 20 paragraphs: stepping back into one reads to its end.
     let paragraphs = 20;
     Object.assign(this, {
-      start: vi.fn().mockReturnValue('<speak>hello</speak>'),
-      resume: vi.fn().mockReturnValue('<speak>hello</speak>'),
-      next: vi.fn(() => (paragraphs-- > 0 ? '<speak>next</speak>' : undefined)),
+      start: vi.fn(() => (speechFixture.empty ? undefined : '<speak>hello</speak>')),
+      resume: vi.fn(() => (speechFixture.empty ? undefined : '<speak>hello</speak>')),
+      next: vi.fn(() =>
+        !speechFixture.empty && paragraphs-- > 0 ? '<speak>next</speak>' : undefined,
+      ),
       prev: vi.fn().mockReturnValue('<speak>prev</speak>'),
       nextMark: vi.fn().mockReturnValue('<speak>nextMark</speak>'),
       prevMark: vi.fn().mockReturnValue('<speak>prevMark</speak>'),
@@ -195,6 +198,7 @@ describe('TTSController', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    speechFixture.empty = false;
     mockView = createMockView();
     mockAppService = createMockAppService();
     controller = new TTSController(mockAppService, mockView, false);
@@ -585,6 +589,28 @@ describe('TTSController', () => {
   });
 
   describe('state transitions', () => {
+    test('a run of textless sections stops with an explanation instead of hanging', async () => {
+      speechFixture.empty = true;
+      const section = mockView.book.sections[0]!;
+      mockView.book.sections = Array.from({ length: 30 }, () => section);
+      await controller.init();
+      await controller.initViewTTS(0);
+      speakingControllers.push(controller);
+      const ended = vi.fn();
+      controller.addEventListener('tts-session-ended', ended);
+      await controller.start();
+      await vi.waitFor(
+        () => {
+          expect(ended.mock.calls[0]?.[0].detail).toEqual({
+            reason: 'error',
+            message: 'NO_READABLE_TEXT',
+          });
+          expect(controller.state).toBe('stopped');
+        },
+        { timeout: 3000 },
+      );
+    });
+
     test('pause sets state to paused', async () => {
       controller.state = 'playing';
       await controller.pause();

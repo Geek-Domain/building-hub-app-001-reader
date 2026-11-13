@@ -393,6 +393,20 @@ describe('useTTSControl concurrent tts-speak events', () => {
     cleanup();
   });
 
+  it('starts section traversal when the current page has no text', async () => {
+    mockView.tts.start.mockReturnValueOnce(undefined);
+    render(<Harness />);
+    await act(async () => {
+      const started = eventDispatcher.dispatch('tts-speak', { bookKey: 'book-1' });
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      while (pendingInitResolvers.length > 0) pendingInitResolvers.shift()!();
+      await started;
+    });
+    const controller = ttsControllerInstances[0] as { start: unknown; speak: unknown };
+    expect(controller.start).toHaveBeenCalledOnce();
+    expect(controller.speak).not.toHaveBeenCalled();
+  });
+
   it('creates only one TTSController when two tts-speak events fire back-to-back', async () => {
     render(<Harness />);
 

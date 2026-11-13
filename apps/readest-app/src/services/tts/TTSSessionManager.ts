@@ -193,7 +193,9 @@ export class TTSSessionManager extends EventTarget {
             ? _(
                 'No offline voice is available. Add a voice in your device speech settings, then try again.',
               )
-            : _('Read aloud stopped. Check the selected voice in Speech settings and try again.'),
+            : failureMessage === 'NO_READABLE_TEXT'
+              ? _('Read aloud could not find text. Try a chapter with selectable text.')
+              : _('Read aloud stopped. Check the selected voice in Speech settings and try again.'),
         type: 'error',
         timeout: 5000,
       });

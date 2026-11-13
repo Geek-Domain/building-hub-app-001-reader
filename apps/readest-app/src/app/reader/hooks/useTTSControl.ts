@@ -1087,8 +1087,8 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
               : ttsFromRange
                 ? ttsController.startFromRange(ttsFromRange)
                 : view.tts?.start();
-        if (ssml) {
-          const lang = parseSSMLLang(ssml, primaryLang) || 'en';
+        if (ssml || !oneTime) {
+          const lang = (ssml ? parseSSMLLang(ssml, primaryLang) : primaryLang) || 'en';
           setIsPlaying(true);
           emitPlaybackState('playing');
           setTtsLang(lang);
@@ -1100,8 +1100,12 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           // Narrating a selection is an ordinary session started at that point,
           // so it must not be treated as a one-shot utterance that stops the
           // session the moment the first clip ends.
-          ttsController.speak(ssml, oneTime && !narrateSelection, () => handleStop(bookKey));
           ttsController.setTargetLang(getTTSTargetLang() || '');
+          if (ssml) {
+            ttsController.speak(ssml, oneTime && !narrateSelection, () => handleStop(bookKey));
+          } else {
+            await ttsController.start();
+          }
         } else {
           // Nothing to speak: roll back the optimistic playing state.
           setIsPlaying(false);

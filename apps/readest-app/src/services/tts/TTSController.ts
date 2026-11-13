@@ -1859,10 +1859,16 @@ export class TTSController extends EventTarget {
         ssml = await this.#preprocessSSML(await ssml);
         if (signal.aborted) return;
         if (!ssml) {
+          resolve();
+          this.#awaitingAudio = false;
           this.#nossmlCnt++;
+          if (this.#nossmlCnt >= 10 && this.state === 'playing' && !oneTime) {
+            this.#terminate('error', 'NO_READABLE_TEXT');
+            await this.stop();
+            return;
+          }
           // FIXME: in case we are at the end of the book, need a better way to handle this
-          if (this.#nossmlCnt < 10 && this.state === 'playing' && !oneTime) {
-            resolve();
+          if (this.state === 'playing' && !oneTime) {
             if (this.stopAtChapterEnd && !this.#adjacentChunkAnchor(1)) {
               // This branch means the section has nothing (more) to say, so
               // the advance below would cross a chapter boundary on its own -
