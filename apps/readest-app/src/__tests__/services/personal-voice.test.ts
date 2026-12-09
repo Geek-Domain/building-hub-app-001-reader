@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { validateVoiceSource, prepareVoiceExcerpt } from '@/services/tts/personalVoice';
 
 describe('personal voice input and PCM preparation', () => {
-  it('accepts 30, 60 and 300 seconds and rejects other durations', () => {
-    for (const duration of [30, 60, 300])
+  it('accepts 10, 30, 60 and 300 seconds and rejects other durations', () => {
+    for (const duration of [10, 30, 60, 300])
       expect(() => validateVoiceSource(duration, 100)).not.toThrow();
-    for (const duration of [0, 29.99, 300.01, NaN, Infinity])
+    for (const duration of [0, 9.99, 300.01, NaN, Infinity])
       expect(() => validateVoiceSource(duration, 100)).toThrow();
     expect(() => validateVoiceSource(60, 65 * 1024 * 1024)).toThrow();
   });

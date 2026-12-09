@@ -15,8 +15,8 @@ export interface PersonalVoice {
 }
 
 export function validateVoiceSource(duration: number, bytes: number): void {
-  if (!Number.isFinite(duration) || duration < 30 || duration > 300)
-    throw new Error('VOICE_DURATION_30_300');
+  if (!Number.isFinite(duration) || duration < 10 || duration > 300)
+    throw new Error('VOICE_DURATION_10_300');
   if (bytes <= 0 || bytes > MAX_VOICE_BYTES) throw new Error('VOICE_FILE_TOO_LARGE');
 }
 

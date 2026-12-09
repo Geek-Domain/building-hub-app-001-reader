@@ -4,6 +4,7 @@ import type { PageInfo, PairedAudiobook } from '@/types/book';
 import { SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
+import { normalizeSSMLForSpeech } from './speechNormalizer';
 import { filterSSMLWithLang, parseSSMLMarks, truncateSSMLAfterMark } from '@/utils/ssml';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { Overlayer } from 'foliate-js/overlayer.js';
@@ -1811,7 +1812,7 @@ export class TTSController extends EventTarget {
 
   async #preprocessSSML(ssml?: string) {
     if (!ssml) return;
-    ssml = ssml
+    ssml = normalizeSSMLForSpeech(ssml)
       .replace(/<emphasis[^>]*>([^<]+)<\/emphasis>/g, '$1')
       .replace(/[–—]/g, ',')
       .replace('<break/>', ' ')

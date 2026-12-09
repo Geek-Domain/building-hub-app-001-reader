@@ -67,3 +67,5 @@ tauri-runtime-cef = { path = "packages/tauri-runtime-cef-stub" }
 # LTO is deliberately NOT enabled: fat, thin and off all produce the same
 # .text once codegen-units is 1, so it would buy nothing but link time.
 codegen-units = 1
+opt-level = "z"
+strip = "symbols"

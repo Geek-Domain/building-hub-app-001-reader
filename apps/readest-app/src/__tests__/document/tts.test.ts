@@ -610,6 +610,24 @@ describe('TTS', () => {
       expect(ssml).toBeTruthy();
       expect(ssml).toContain('<mark');
     });
+
+    it('filters out footnote markers, doc-noteref links, and bare external URLs', () => {
+      const doc = createXHTMLDoc(
+        '<p>Main text.<a role="doc-noteref" href="#n1">1</a> ' +
+          '<a class="footnote-ref" href="#n2">note</a> ' +
+          'Read more at <a href="https://example.com">https://example.com/guide</a> today.</p>' +
+          '<aside role="doc-footnote"><p>Ignored footnote body.</p></aside>',
+        { 'xmlns:epub': 'http://www.idpf.org/2007/ops' },
+      );
+      const tts = new TTS(doc, textWalker, ttsNodeFilter, highlight, 'sentence');
+      const spoken = stripTags(tts.start() ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      expect(spoken).toContain('Main text.');
+      expect(spoken).toContain('Read more at today.');
+      expect(spoken).not.toContain('https://example.com');
+      expect(spoken).not.toContain('Ignored footnote body');
+    });
   });
 });
 

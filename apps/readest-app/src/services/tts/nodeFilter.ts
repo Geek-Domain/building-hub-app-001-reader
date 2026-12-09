@@ -15,6 +15,9 @@ export const createTTSNodeFilter = () => {
       'epubtype-footnote',
       'duokan-footnote-content',
       'duokan-footnote-item',
+      'footnote-ref',
+      'noteref',
+      'endnote-ref',
     ],
     attributeTokens: [
       {
@@ -22,11 +25,21 @@ export const createTTSNodeFilter = () => {
         attribute: 'epub:type',
         tokens: ['footnote', 'endnote', 'note', 'rearnote'],
       },
+      {
+        tag: 'a',
+        attribute: 'epub:type',
+        tokens: ['noteref'],
+      },
+      {
+        attribute: 'role',
+        tokens: ['doc-noteref', 'doc-footnote', 'doc-endnote'],
+      },
     ],
-    // Note markers: a linked one, or a bare superscript such as <sup>17</sup>
-    // (#6790). A superscript with letters (1<sup>st</sup>) is still read.
+    // Note markers: a linked one, a bare superscript such as <sup>17</sup>
+    // (#6790), or a bare website URL link in a note. A superscript with letters (1<sup>st</sup>) is still read.
     contents: [
       { tag: 'a', content: /^[\[\(]?[\*\d]+[\)\]]?$/ },
+      { tag: 'a', content: /^\s*(?:https?:\/\/|www\.)\S+\s*$/i },
       { tag: 'sup', content: /^\s*[\[\(]?[\*\d†‡§]+[\)\]]?\s*$/ },
     ],
   });

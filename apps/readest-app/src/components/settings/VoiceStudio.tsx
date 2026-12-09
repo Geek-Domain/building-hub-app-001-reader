@@ -112,11 +112,11 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       setSource(blob);
       setDecoded(audio);
       setStart(0);
-      setEnd(10);
+      setEnd(Math.min(15, Math.max(5, Math.floor(audio.duration * 10) / 10)));
     } catch {
       if (active.current)
         setError(
-          _('Use a supported audio recording lasting 30 seconds to five minutes, under 64 MB.'),
+          _('Use a supported audio recording lasting 10 seconds to five minutes, under 64 MB.'),
         );
     } finally {
       if (active.current && request === generation.current) setBusy(false);
@@ -447,7 +447,7 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <div className='space-y-3 p-4'>
           <p>
             {_(
-              'Record 30 seconds to five minutes of your own voice, or a voice you have permission to use. Choose a quiet room and speak naturally.',
+              'Record 10 seconds to five minutes of your own voice, or a voice you have permission to use. Choose a quiet room and speak naturally.',
             )}
           </p>
           <button
