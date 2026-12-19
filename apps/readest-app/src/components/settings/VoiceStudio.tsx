@@ -6,6 +6,12 @@ import {
   PersonalSpeechProvider,
   type PersonalVoiceStatus,
 } from '@/services/tts/providers/personal';
+import {
+  getKokoroVoiceStatus,
+  installKokoroModel,
+  KOKORO_VOICES,
+  type KokoroVoiceStatus,
+} from '@/services/tts/providers/kokoro';
 import { CUSTOM_TTS_PROVIDER_ID } from '@/services/tts/providers/openaiCompatible';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import React, { useEffect, useRef, useState } from 'react';
@@ -49,6 +55,9 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [elapsed, setElapsed] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [native, setNative] = useState<PersonalVoiceStatus | null>(null);
+  const [kokoro, setKokoro] = useState<KokoroVoiceStatus | null>(null);
+  const [kokoroVoiceId, setKokoroVoiceId] = useState<string>(KOKORO_VOICES[1]!.id);
+  const [kokoroSelected, setKokoroSelected] = useState<string | null>(null);
   const [generated, setGenerated] = useState<{ id: string; audio: Blob } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const nativeRecording = useRef(false);
@@ -69,6 +78,9 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     active.current = true;
     void getPersonalVoiceStatus().then((status) => {
       if (active.current) setNative(status);
+    });
+    void getKokoroVoiceStatus().then((status) => {
+      if (active.current) setKokoro(status);
     });
     listPersonalVoices()
       .then((result) => {
@@ -316,6 +328,31 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       if (active.current) setBusy(false);
     }
   };
+  const installKokoro = async () => {
+    const requestId = crypto.randomUUID();
+    nativeJob.current = requestId;
+    setBusy(true);
+    setError('');
+    try {
+      await installKokoroModel(requestId);
+      if (active.current) setKokoro(await getKokoroVoiceStatus());
+    } catch {
+      if (active.current)
+        setError(
+          _(
+            'Kokoro voice pack installation failed or was cancelled. Check storage and your connection, then try again.',
+          ),
+        );
+    } finally {
+      nativeJob.current = null;
+      if (active.current) setBusy(false);
+    }
+  };
+  const selectKokoroVoice = (voiceId: string) => {
+    if (!kokoro?.installed) return;
+    TTSUtils.setDefaultVoice(CUSTOM_TTS_PROVIDER_ID, 'en', voiceId);
+    setKokoroSelected(voiceId);
+  };
   const prepareNarration = async (voice: PersonalVoice) => {
     setBusy(true);
     setError('');
@@ -428,6 +465,63 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </p>
         )}
       </div>
+      {kokoro?.supported && (
+        <div role='status' className='eink-bordered bg-base-200 space-y-3 rounded-lg p-4'>
+          <p>
+            {kokoro.installed
+              ? _(
+                  'Kokoro-82M expressive offline English voices (11 US/UK voices) are installed on this device.',
+                )
+              : _(
+                  'Install the free Kokoro-82M expressive English voice pack (11 natural US and British narrators) to listen completely offline on this device.',
+                )}
+          </p>
+          <button
+            type='button'
+            className='btn btn-contrast'
+            disabled={busy || recording}
+            onClick={() => void installKokoro()}
+          >
+            {kokoro.installed
+              ? _('Verify or repair Kokoro voices')
+              : _('Install Kokoro Expressive Voices (98 MB)')}
+          </button>
+          {kokoro.installed && (
+            <div className='space-y-2 pt-1'>
+              <label className='block space-y-1'>
+                <span>{_('Choose a Kokoro narrator')}</span>
+                <select
+                  className='select eink-bordered w-full'
+                  aria-label={_('Choose a Kokoro narrator')}
+                  disabled={busy || recording}
+                  value={kokoroVoiceId}
+                  onChange={(e) => {
+                    setKokoroVoiceId(e.target.value);
+                    setKokoroSelected(null);
+                  }}
+                >
+                  {KOKORO_VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {`${v.name} (${v.lang}${v.gender ? `, ${v.gender}` : ''})`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type='button'
+                className='btn eink-bordered'
+                disabled={busy || recording}
+                onClick={() => selectKokoroVoice(kokoroVoiceId)}
+              >
+                {kokoroSelected === kokoroVoiceId
+                  ? _('Selected Kokoro voice for English narration')
+                  : _('Use Kokoro voice for English narration')}
+              </button>
+            </div>
+          )}
+          <p>{_('Kokoro-82M by hexgrad, Apache 2.0. Runs offline via Sherpa ONNX.')}</p>
+        </div>
+      )}
       {error && (
         <p role='alert' className='px-4'>
           {error}

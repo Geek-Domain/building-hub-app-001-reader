@@ -32,6 +32,8 @@ class PersonalVoiceCommands(private val activity:Activity) {
   private val profiles=PersonalVoiceFiles(root)
   private val models=PocketModelFiles(root)
   private val synthesis=PocketSynthesis(models)
+  private val kokoroModels=KokoroModelFiles(root)
+  private val kokoroSynthesis=KokoroSynthesis(kokoroModels)
   private val worker=Executors.newSingleThreadExecutor()
   private val jobs=ConcurrentHashMap<String,AtomicBoolean>()
   private val cancelledRequests=ConcurrentHashMap.newKeySet<String>()
@@ -40,8 +42,26 @@ class PersonalVoiceCommands(private val activity:Activity) {
   fun close() {
     jobs.values.forEach{it.set(true)}
     verifiedRefCache.clear()
-    worker.execute{synthesis.close()}
+    worker.execute{synthesis.close();kokoroSynthesis.close()}
     worker.shutdown()
+  }
+  private fun openHttpsDownload(rawUrl:String):HttpURLConnection {
+    var url=URL(rawUrl)
+    var connection:HttpURLConnection?=null
+    // Redirects remain HTTPS. Archive and extracted files must match the pin.
+    repeat(6){
+      if(connection==null) {
+        val next=(url.openConnection() as HttpURLConnection).apply{
+          connectTimeout=15000;readTimeout=15000;instanceFollowRedirects=false
+        }
+        if(next.responseCode in 300..399){
+          val location=next.getHeaderField("Location")?:error("MODEL_DOWNLOAD_FAILED")
+          val redirected=URL(url,location);check(redirected.protocol=="https"){"HTTPS_REQUIRED"}
+          next.disconnect();url=redirected
+        }else connection=next
+      }
+    }
+    return connection?:error("MODEL_REDIRECT_LIMIT")
   }
   fun execute(invoke:Invoke) {
     val args=invoke.parseArgs(PersonalVoiceArgs::class.java)
@@ -62,6 +82,12 @@ class PersonalVoiceCommands(private val activity:Activity) {
         }}))
       });return
     }
+    if(args.action=="kokoro_status") {
+      invoke.resolve(JSObject().apply{
+        put("supported",supported);put("installed",supported && kokoroModels.installed())
+        put("modelBytes",KokoroModelPin.BYTES);put("modelId",KokoroModelPin.DIR_NAME)
+      });return
+    }
     if(!supported){invoke.reject("PERSONAL_VOICE_UNSUPPORTED_DEVICE");return}
     val id=args.requestId.ifEmpty{UUID.randomUUID().toString()}
     require(id.length<=80){"INVALID_REQUEST_ID"}
@@ -73,28 +99,23 @@ class PersonalVoiceCommands(private val activity:Activity) {
         when(args.action) {
           "install"->{
             if(runCatching{models.verify()}.isFailure) {
-              synthesis.close()
-              var url=URL(PocketModelPin.URL)
-              var connection:HttpURLConnection?=null
-              // Redirects remain HTTPS. Archive and extracted files must match the pin.
-              repeat(6){
-                if(connection==null) {
-                  val next=(url.openConnection() as HttpURLConnection).apply{
-                    connectTimeout=15000;readTimeout=15000;instanceFollowRedirects=false
-                  }
-                  if(next.responseCode in 300..399){
-                    val location=next.getHeaderField("Location")?:error("MODEL_DOWNLOAD_FAILED")
-                    val redirected=URL(url,location);check(redirected.protocol=="https"){"HTTPS_REQUIRED"}
-                    next.disconnect();url=redirected
-                  }else connection=next
-                }
-              }
-              val download=connection?:error("MODEL_REDIRECT_LIMIT")
+              synthesis.close();kokoroSynthesis.close()
+              val download=openHttpsDownload(PocketModelPin.URL)
               try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
                 download.inputStream.use{models.install(it){cancel.get()}}
               }finally{download.disconnect()}
             }
             models.verify();invoke.resolve()
+          }
+          "kokoro_install"->{
+            if(runCatching{kokoroModels.verify()}.isFailure) {
+              synthesis.close();kokoroSynthesis.close()
+              val download=openHttpsDownload(KokoroModelPin.URL)
+              try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
+                download.inputStream.use{kokoroModels.install(it){cancel.get()}}
+              }finally{download.disconnect()}
+            }
+            kokoroModels.verify();invoke.resolve()
           }
           "save"->{
             require(args.reference.length<=960064){"INVALID_REFERENCE"}
@@ -123,12 +144,21 @@ class PersonalVoiceCommands(private val activity:Activity) {
               put("elapsedMs",result.elapsedMs);put("firstAudioMs",result.firstAudioMs);put("durationMs",result.durationMs)
             })
           }
+          "kokoro_synthesize"->{
+            val sid=args.id.toIntOrNull()?:error("INVALID_KOKORO_SPEAKER")
+            val result=kokoroSynthesis.synthesize(sid,args.text){cancel.get()}
+            invoke.resolve(JSObject().apply{
+              put("audio",Base64.encodeToString(result.wav,Base64.NO_WRAP))
+              put("elapsedMs",result.elapsedMs);put("firstAudioMs",result.firstAudioMs);put("durationMs",result.durationMs)
+            })
+          }
           "release"->{verifiedRefCache.clear();synthesis.close();invoke.resolve()}
+          "kokoro_release"->{kokoroSynthesis.close();invoke.resolve()}
           else->invoke.reject("UNKNOWN_VOICE_ACTION")
         }
       }catch(_:CancellationException){invoke.reject("VOICE_CANCELLED")}
       catch(_:LinkageError){invoke.reject("VOICE_RUNTIME_UNAVAILABLE")}
-      catch(_:OutOfMemoryError){synthesis.close();invoke.reject("VOICE_MEMORY_LIMIT")}
+      catch(_:OutOfMemoryError){synthesis.close();kokoroSynthesis.close();invoke.reject("VOICE_MEMORY_LIMIT")}
       catch(error:Exception){invoke.reject(error.message?.takeIf{it.matches(Regex("[A-Z0-9_]+"))}?:"PERSONAL_VOICE_FAILED")}
       finally{jobs.remove(id,cancel);cancelledRequests.remove(id)}
     }
