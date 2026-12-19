@@ -12,10 +12,22 @@ data class PersonalVoiceAudio(val wav:ByteArray, val elapsedMs:Long, val firstAu
 // One engine is used serially. Never call JNI on the Android UI thread.
 class PocketSynthesis(private val models:PocketModelFiles):AutoCloseable {
   private var engine:OfflineTts?=null
-  @Synchronized fun synthesize(reference:ByteArray,text:String,cancelled:()->Boolean):PersonalVoiceAudio {
+  private val decodedCache=LinkedHashMap<String,PersonalVoicePcm>(4,0.75f,true)
+
+  @Synchronized fun synthesize(reference:ByteArray,text:String,cancelled:()->Boolean):PersonalVoiceAudio =
+    synthesize(reference,text,null,cancelled)
+
+  @Synchronized fun synthesize(reference:ByteArray,text:String,fingerprint:String?,cancelled:()->Boolean):PersonalVoiceAudio {
     require(text.isNotBlank() && text.length<=4000){ "TEXT_LENGTH_LIMIT" }
     if(cancelled())throw CancellationException()
-    val pcm=PersonalVoiceWav.decodeReference(reference)
+    val pcm=if(fingerprint!=null){
+      decodedCache[fingerprint]?:PersonalVoiceWav.decodeReference(reference).also{decoded->
+        if(decodedCache.size>=4){decodedCache.entries.firstOrNull()?.let{decodedCache.remove(it.key)}}
+        decodedCache[fingerprint]=decoded
+      }
+    }else{
+      PersonalVoiceWav.decodeReference(reference)
+    }
     val began=System.nanoTime()
     val tts=engine?:run{
       models.verify()
@@ -23,7 +35,7 @@ class PocketSynthesis(private val models:PocketModelFiles):AutoCloseable {
       OfflineTts(config=OfflineTtsConfig(model=OfflineTtsModelConfig(
         pocket=OfflineTtsPocketModelConfig(lmFlow=path("lm_flow.int8.onnx"),lmMain=path("lm_main.int8.onnx"),
           encoder=path("encoder.onnx"),decoder=path("decoder.int8.onnx"),textConditioner=path("text_conditioner.onnx"),
-          vocabJson=path("vocab.json"),tokenScoresJson=path("token_scores.json"),voiceEmbeddingCacheCapacity=2),
+          vocabJson=path("vocab.json"),tokenScoresJson=path("token_scores.json"),voiceEmbeddingCacheCapacity=8),
         numThreads=minOf(4,Runtime.getRuntime().availableProcessors()),debug=false,provider="cpu"),maxNumSentences=1)).also{engine=it}
     }
     if(cancelled())throw CancellationException()
@@ -41,5 +53,5 @@ class PocketSynthesis(private val models:PocketModelFiles):AutoCloseable {
     return PersonalVoiceAudio(PersonalVoiceWav.encode(result.samples,result.sampleRate),
       (System.nanoTime()-began)/1_000_000,first,result.samples.size*1000L/result.sampleRate)
   }
-  @Synchronized override fun close(){engine?.release();engine=null}
+  @Synchronized override fun close(){decodedCache.clear();engine?.release();engine=null}
 }

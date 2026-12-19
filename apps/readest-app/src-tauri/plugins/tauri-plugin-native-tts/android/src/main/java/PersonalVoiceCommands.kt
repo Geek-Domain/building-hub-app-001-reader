@@ -35,9 +35,11 @@ class PersonalVoiceCommands(private val activity:Activity) {
   private val worker=Executors.newSingleThreadExecutor()
   private val jobs=ConcurrentHashMap<String,AtomicBoolean>()
   private val cancelledRequests=ConcurrentHashMap.newKeySet<String>()
+  private val verifiedRefCache=ConcurrentHashMap<String,ByteArray>()
   private val supported get()=Build.VERSION.SDK_INT>=26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")
   fun close() {
     jobs.values.forEach{it.set(true)}
+    verifiedRefCache.clear()
     worker.execute{synthesis.close()}
     worker.shutdown()
   }
@@ -98,20 +100,30 @@ class PersonalVoiceCommands(private val activity:Activity) {
             require(args.reference.length<=960064){"INVALID_REFERENCE"}
             profiles.save(args.id,args.name,Base64.decode(args.reference,Base64.DEFAULT));invoke.resolve()
           }
-          "delete"->{synthesis.close();profiles.delete(args.id);invoke.resolve()}
+          "delete"->{
+            synthesis.close()
+            verifiedRefCache.keys.removeIf{it.startsWith("${args.id}:")}
+            profiles.delete(args.id);invoke.resolve()
+          }
           "synthesize"->{
             val profile=profiles.list().find{it.id==args.id && it.fingerprint==args.fingerprint}
               ?:error("PROFILE_NOT_FOUND")
-            val reference=profiles.reference(profile.id).readBytes()
-            check(voiceSha(reference)==profile.fingerprint){"PROFILE_HASH_MISMATCH"}
-            val result=synthesis.synthesize(reference,args.text){cancel.get()}
-            profiles.markReady(profile.id)
+            val cacheKey="${profile.id}:${profile.fingerprint}"
+            val reference=verifiedRefCache[cacheKey]?:run{
+              val loaded=profiles.reference(profile.id).readBytes()
+              check(voiceSha(loaded)==profile.fingerprint){"PROFILE_HASH_MISMATCH"}
+              if(verifiedRefCache.size>=4)verifiedRefCache.clear()
+              verifiedRefCache[cacheKey]=loaded
+              loaded
+            }
+            val result=synthesis.synthesize(reference,args.text,profile.fingerprint){cancel.get()}
+            if(!profile.ready)profiles.markReady(profile.id)
             invoke.resolve(JSObject().apply{
               put("audio",Base64.encodeToString(result.wav,Base64.NO_WRAP))
               put("elapsedMs",result.elapsedMs);put("firstAudioMs",result.firstAudioMs);put("durationMs",result.durationMs)
             })
           }
-          "release"->{synthesis.close();invoke.resolve()}
+          "release"->{verifiedRefCache.clear();synthesis.close();invoke.resolve()}
           else->invoke.reject("UNKNOWN_VOICE_ACTION")
         }
       }catch(_:CancellationException){invoke.reject("VOICE_CANCELLED")}

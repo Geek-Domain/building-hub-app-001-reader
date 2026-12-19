@@ -687,6 +687,20 @@ describe('TTSPlayerSheet', () => {
     }
   });
 
+  test('Building Hub exposes Voice Studio inside the player voice view', () => {
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    try {
+      render(<TTSPlayerSheet {...makeProps()} />);
+      fireEvent.click(screen.getByLabelText('Voice'));
+      fireEvent.click(screen.getByText('Record or Clone a Voice'));
+      expect(screen.getAllByText('Voice Studio').length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByLabelText('Go Back'));
+      expect(screen.getByText('Select Voice')).toBeTruthy();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('offline audio row: a free user sees a Premium badge and is routed to upgrade', () => {
     mockQuota.userProfilePlan = 'free';
     const props = makeProps({ downloads: makeDownloads() });

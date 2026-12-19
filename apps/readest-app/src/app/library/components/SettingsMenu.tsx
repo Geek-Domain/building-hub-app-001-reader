@@ -3,6 +3,7 @@ import { isBuildingHub } from '@/services/buildingHub';
 import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { PiUserCircle, PiUserCircleCheck, PiGear, PiChartBar, PiCardsThree } from 'react-icons/pi';
+import { RiVoiceAiFill } from 'react-icons/ri';
 import { PiSun, PiMoon } from 'react-icons/pi';
 import { TbSunMoon } from 'react-icons/tb';
 import { MdCloudSync, MdSync, MdSyncProblem, MdOutlineSensors } from 'react-icons/md';
@@ -234,6 +235,16 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
     setSettingsDialogOpen(true);
   };
 
+  const openVoiceStudio = () => {
+    try {
+      localStorage.setItem('lastConfigPanel', 'TTS');
+      sessionStorage.setItem('bh.openVoiceStudio', '1');
+    } catch {}
+    useSettingsStore.getState().setRequestedPanel?.('TTS');
+    setIsDropdownOpen?.(false);
+    setSettingsDialogOpen(true);
+  };
+
   const handleSetSavedBookCoverForLockScreen = async () => {
     if (!(await requestStoragePermission())) return;
 
@@ -417,6 +428,9 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
       />
       <MenuItem label={_('Reading Statistics')} Icon={PiChartBar} onClick={openReadingStats} />
       <MenuItem label={_('Vocabulary')} Icon={PiCardsThree} onClick={openVocabulary} />
+      {isBuildingHub() && (
+        <MenuItem label={_('Voice Studio')} Icon={RiVoiceAiFill} onClick={openVoiceStudio} />
+      )}
       <MenuItem label={_('Settings')} Icon={PiGear} onClick={openSettingsDialog} />
       <hr aria-hidden='true' className='border-base-200 my-1' />
       <MenuItem label={_('Advanced Settings')}>

@@ -12,8 +12,9 @@ import { TTSUtils } from '@/services/tts/TTSUtils';
 import type { VoiceLibrary } from '@/services/tts/voiceLibrary';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
+import { isBuildingHub } from '@/services/buildingHub';
 import VoiceList, { getVoiceLanguageName } from '@/components/tts/VoiceList';
-import { BoxedList, SettingsRow, SettingsSelect } from './primitives';
+import { BoxedList, NavigationRow, SettingsRow, SettingsSelect } from './primitives';
 import SubPageHeader from './SubPageHeader';
 
 interface TTSVoicesPageProps {
@@ -25,6 +26,7 @@ interface TTSVoicesPageProps {
   bookKey: string | null;
   onBack: () => void;
   onDefaultChange: () => void;
+  onOpenVoiceStudio?: () => void;
 }
 
 // Voices for one language, each previewable, one of them chosen as the voice
@@ -35,6 +37,7 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   bookKey,
   onBack,
   onDefaultChange,
+  onOpenVoiceStudio,
 }) => {
   const _ = useTranslation();
   const router = useAppRouter();
@@ -103,6 +106,18 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
         }
         onBack={onBack}
       />
+      {isBuildingHub() && onOpenVoiceStudio && (
+        <BoxedList>
+          <NavigationRow
+            title={_('Voice Studio')}
+            status={_('Record, import and prepare your personal voice')}
+            onClick={() => {
+              preview.stop();
+              onOpenVoiceStudio();
+            }}
+          />
+        </BoxedList>
+      )}
       <BoxedList>
         <SettingsRow label={_('Language')}>
           {bookKey ? (

@@ -109,10 +109,24 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     try {
       const audio = await decodeVoiceSource(blob);
       if (!active.current || request !== generation.current) return;
+      const defaultEnd = Math.min(15, Math.max(5, Math.floor(audio.duration * 10) / 10));
       setSource(blob);
       setDecoded(audio);
       setStart(0);
-      setEnd(Math.min(15, Math.max(5, Math.floor(audio.duration * 10) / 10)));
+      setEnd(defaultEnd);
+      setName((prev) => (prev.trim() ? prev : 'My Voice'));
+      try {
+        const result = prepareVoiceExcerpt(
+          Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i)),
+          audio.sampleRate,
+          0,
+          defaultEnd,
+        );
+        setPrepared(result);
+        setExcerpt(new Blob([result.wav], { type: 'audio/wav' }));
+      } catch {
+        // Leave manual trim open if the opening segment needs adjustment.
+      }
     } catch {
       if (active.current)
         setError(

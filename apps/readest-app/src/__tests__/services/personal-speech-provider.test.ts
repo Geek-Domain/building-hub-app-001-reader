@@ -116,3 +116,41 @@ it('never falls back to a configured remote service when a personal voice fails'
   expect(provider.cacheable).toBe(false);
   fetchSpy.mockRestore();
 });
+
+it('prefetches upcoming listen sentences once, serves a fresh ArrayBuffer copy, and deduplicates', async () => {
+  enable();
+  const raw = new Uint8Array(64);
+  raw.set([82, 73, 70, 70]);
+  call.mockResolvedValue({ audio: Buffer.from(raw).toString('base64') });
+
+  const provider = new PersonalSpeechProvider();
+  const voice = personalVoiceId(status.profiles[0]!);
+  const delivered: string[] = [];
+  const abort = new AbortController();
+
+  provider.prefetch(
+    [
+      { lang: 'en', text: 'First sentence.', voice, pitch: 1 },
+      { lang: 'en', text: 'Second sentence.', voice, pitch: 1 },
+      { lang: 'en', text: 'First sentence.', voice, pitch: 1 },
+    ],
+    'listen',
+    abort.signal,
+    { onDelivered: (req) => delivered.push(req.text) },
+  );
+
+  const first = await provider.synthesize(
+    { lang: 'en', text: 'First sentence.', voice, pitch: 1 },
+    abort.signal,
+  );
+  const second = await provider.synthesize(
+    { lang: 'en', text: 'Second sentence.', voice, pitch: 1 },
+    abort.signal,
+  );
+
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(delivered).toEqual(['First sentence.', 'Second sentence.']);
+  expect(first.audio.byteLength).toBe(64);
+  expect(second.audio.byteLength).toBe(64);
+  expect(first.audio).not.toBe(second.audio);
+});

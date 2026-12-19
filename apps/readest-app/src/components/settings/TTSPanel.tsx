@@ -22,6 +22,7 @@ import {
 import { getTTSCacheConfig, setTTSCacheConfig } from '@/services/tts/providers/bookCacheStore';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { loadVoiceLibrary, type VoiceLibrary } from '@/services/tts/voiceLibrary';
+import { classifyDocumentProfile } from '@/services/tts/documentProfile';
 import { getEnabledCustomTTSServices } from '@/store/customTTSStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { getVoiceLanguageName } from '@/components/tts/VoiceList';
@@ -48,9 +49,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const [voiceLibrary, setVoiceLibrary] = useState<VoiceLibrary | null>(null);
   const [defaultVoiceName, setDefaultVoiceName] = useState<string | null>(null);
   const { getBookData } = useBookDataStore();
+  const activeBookData = bookKey ? getBookData(bookKey) : undefined;
   // With a book open, its language; else the UI language.
-  const voiceLang =
-    (bookKey && getBookData(bookKey)?.book?.primaryLanguage) || getLocale().split('-')[0]!;
+  const voiceLang = activeBookData?.book?.primaryLanguage || getLocale().split('-')[0]!;
+  const documentProfile = activeBookData?.book
+    ? classifyDocumentProfile({
+        title: activeBookData.book.title,
+        tocTitles: activeBookData.bookDoc?.toc?.map((t) => t.label ?? '') ?? [],
+      })
+    : null;
   const { getViewSettings } = useReaderStore();
   const { settings, setSettings, saveSettings } = useSettingsStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
@@ -97,6 +104,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
       ttsSkipInlineAnnotations: setTtsSkipInlineAnnotations,
     });
   };
+
+  useEffect(() => {
+    try {
+      if (isBuildingHub() && sessionStorage.getItem('bh.openVoiceStudio') === '1') {
+        sessionStorage.removeItem('bh.openVoiceStudio');
+        setShowVoiceStudio(true);
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     onRegisterReset(handleReset);
@@ -241,6 +257,10 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           bookKey={bookKey || null}
           onBack={() => setShowVoices(false)}
           onDefaultChange={refreshDefaultVoiceName}
+          onOpenVoiceStudio={() => {
+            setShowVoices(false);
+            setShowVoiceStudio(true);
+          }}
         />
       </div>
     );
@@ -264,6 +284,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
             onClick={() => setShowVoiceStudio(true)}
             data-setting-id='settings.tts.voiceStudio'
           />
+        )}
+        {documentProfile && (
+          <SettingsRow label={_('Smart Reading Profile')}>
+            <span className='text-base-content/70 text-sm'>
+              {documentProfile.type === 'academic'
+                ? _('Academic · citation & range normalization')
+                : _('Novel · continuous prose narration')}
+            </span>
+          </SettingsRow>
         )}
         <NavigationRow
           title={_('Voice Library')}

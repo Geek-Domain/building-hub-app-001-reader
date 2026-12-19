@@ -3,7 +3,13 @@ import { isBuildingHub } from '@/services/buildingHub';
 import type { TTSVoice, TTSVoicesGroup } from '../types';
 import { OpenAICompatibleSpeechProvider, CUSTOM_TTS_PROVIDER_ID } from './openaiCompatible';
 import { PersonalSpeechProvider, isPersonalVoiceId } from './personal';
-import type { SpeechProvider, SpeechSynthesisRequest, SpeechSynthesisResult } from './types';
+import type {
+  PrefetchOptions,
+  SpeechProvider,
+  SpeechSynthesisRequest,
+  SpeechSynthesisResult,
+  TTSLane,
+} from './types';
 
 // Retain the existing custom-engine picker/playback route, with a separate local
 // adapter for personal ids. A local failure never becomes a remote request.
@@ -38,6 +44,15 @@ export class UserSpeechProvider implements SpeechProvider {
   }
   async shutdown(): Promise<void> {
     await this.personal.shutdown();
+  }
+  prefetch(
+    reqs: SpeechSynthesisRequest[],
+    lane: TTSLane,
+    signal: AbortSignal,
+    options?: PrefetchOptions,
+  ): void {
+    const personalReqs = reqs.filter((req) => isPersonalVoiceId(req.voice));
+    if (personalReqs.length) this.personal.prefetch(personalReqs, lane, signal, options);
   }
   synthesize(req: SpeechSynthesisRequest, signal: AbortSignal): Promise<SpeechSynthesisResult> {
     return isPersonalVoiceId(req.voice)

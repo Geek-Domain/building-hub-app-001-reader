@@ -17,7 +17,9 @@ import {
   MdTextDecrease,
   MdTextIncrease,
 } from 'react-icons/md';
-import { RiForward30Line, RiReplay15Line, RiVoiceAiFill } from 'react-icons/ri';
+import { RiForward30Line, RiMicFill, RiReplay15Line, RiVoiceAiFill } from 'react-icons/ri';
+import { isBuildingHub } from '@/services/buildingHub';
+import VoiceStudio from '@/components/settings/VoiceStudio';
 import { TbArrowBarToRight } from 'react-icons/tb';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { TTSVoice, TTSVoicesGroup } from '@/services/tts';
@@ -55,7 +57,7 @@ import TTSChaptersView from './TTSChaptersView';
 import { TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 
-type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters';
+type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters' | 'studio';
 
 // Exported so the audiobook player route (src/app/player/components/PlayerView.tsx)
 // can reuse the same sleep-timer preset list instead of duplicating it.
@@ -368,6 +370,12 @@ const TTSPlayerSheet = ({
     else handleUpgrade();
   };
 
+  const handleCloseVoiceStudio = () => {
+    setView('voice');
+    setSelectedVoice(onGetVoiceId());
+    void onGetVoices(ttsLang).then(setVoiceGroups);
+  };
+
   const timeoutOptions = getTTSTimeoutOptions(_);
   // A name a user's own service gave is shown as is; built-in names are UI strings.
   const voiceName = (item: TTSVoice | TTSVoicesGroup) =>
@@ -428,7 +436,7 @@ const TTSPlayerSheet = ({
         <button
           type='button'
           aria-label={_('Go Back')}
-          onClick={() => setView('main')}
+          onClick={() => setView(view === 'studio' ? 'voice' : 'main')}
           className='btn btn-ghost btn-circle z-10 flex h-8 min-h-8 w-8 hover:bg-transparent focus:outline-hidden'
         >
           <MdArrowBackIosNew size={iconSize24 * 0.8} className='rtl:rotate-180' />
@@ -439,9 +447,11 @@ const TTSPlayerSheet = ({
               ? _('Speed')
               : view === 'voice'
                 ? _('Select Voice')
-                : view === 'chapters'
-                  ? _('Offline Audio')
-                  : _('Set Timeout')}
+                : view === 'studio'
+                  ? _('Voice Studio')
+                  : view === 'chapters'
+                    ? _('Offline Audio')
+                    : _('Set Timeout')}
           </span>
         </div>
       </div>
@@ -461,7 +471,9 @@ const TTSPlayerSheet = ({
       // corner grip (usePlayerResize) overrides both, up to the whole window.
       boxClassName={clsx(
         'sm:max-h-[min(var(--tts-player-h,85%),100%)]! sm:w-[var(--tts-player-w,420px)]! sm:min-w-0! sm:max-w-full!',
-        view === 'voice' ? 'sm:h-[var(--tts-player-h,85%)]!' : 'sm:h-[var(--tts-player-h,auto)]!',
+        view === 'voice' || view === 'studio'
+          ? 'sm:h-[var(--tts-player-h,85%)]!'
+          : 'sm:h-[var(--tts-player-h,auto)]!',
       )}
       contentClassName='px-4! sm:px-4! mt-[-4px]'
       onClose={onClose}
@@ -757,6 +769,32 @@ const TTSPlayerSheet = ({
       )}
       {view === 'voice' && (
         <div className='settings-content flex w-full flex-col pb-4 pt-1'>
+          {isBuildingHub() && (
+            <button
+              type='button'
+              onClick={() => {
+                stopPreview();
+                setView('studio');
+              }}
+              className='not-eink:bg-base-200 eink-bordered mb-3 flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-start transition-opacity hover:opacity-90'
+            >
+              <span className='flex min-w-0 items-center gap-3'>
+                <RiMicFill size={iconSize18} className='shrink-0' />
+                <span className='min-w-0'>
+                  <span className='block truncate text-sm font-semibold'>
+                    {_('Record or Clone a Voice')}
+                  </span>
+                  <span className='text-base-content/60 block truncate text-xs'>
+                    {_('Open Voice Studio to capture 10–30s or import audio')}
+                  </span>
+                </span>
+              </span>
+              <MdChevronRight
+                size={iconSize18}
+                className='text-base-content/60 shrink-0 rtl:rotate-180'
+              />
+            </button>
+          )}
           <VoiceList
             groups={voiceGroups}
             selected={{ voiceId: selectedVoice }}
@@ -764,6 +802,11 @@ const TTSPlayerSheet = ({
             onUpgrade={handleUpgrade}
             preview={voicePreview}
           />
+        </div>
+      )}
+      {view === 'studio' && (
+        <div className='settings-content flex w-full flex-col pb-4 pt-1'>
+          <VoiceStudio onBack={handleCloseVoiceStudio} />
         </div>
       )}
       {view === 'timer' && (
