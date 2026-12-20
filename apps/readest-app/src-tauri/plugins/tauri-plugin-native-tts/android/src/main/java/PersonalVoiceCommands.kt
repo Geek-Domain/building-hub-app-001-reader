@@ -38,12 +38,23 @@ class PersonalVoiceCommands(private val activity:Activity) {
   private val jobs=ConcurrentHashMap<String,AtomicBoolean>()
   private val cancelledRequests=ConcurrentHashMap.newKeySet<String>()
   private val verifiedRefCache=ConcurrentHashMap<String,ByteArray>()
+  @Volatile private var installActive=false
+  @Volatile private var installTarget=""
+  @Volatile private var installPhase=""
+  @Volatile private var installBytes=0L
+  @Volatile private var installTotal=0L
   private val supported get()=Build.VERSION.SDK_INT>=26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")
   fun close() {
     jobs.values.forEach{it.set(true)}
     verifiedRefCache.clear()
     worker.execute{synthesis.close();kokoroSynthesis.close()}
     worker.shutdown()
+  }
+  private fun updateInstallProgress(target:String,phase:String,bytes:Long,total:Long) {
+    installActive=true;installTarget=target;installPhase=phase;installBytes=bytes;installTotal=total
+  }
+  private fun clearInstallProgress() {
+    installActive=false;installTarget="";installPhase="";installBytes=0L;installTotal=0L
   }
   private fun openHttpsDownload(rawUrl:String):HttpURLConnection {
     var url=URL(rawUrl)
@@ -52,7 +63,7 @@ class PersonalVoiceCommands(private val activity:Activity) {
     repeat(6){
       if(connection==null) {
         val next=(url.openConnection() as HttpURLConnection).apply{
-          connectTimeout=15000;readTimeout=15000;instanceFollowRedirects=false
+          connectTimeout=30000;readTimeout=60000;instanceFollowRedirects=false
         }
         if(next.responseCode in 300..399){
           val location=next.getHeaderField("Location")?:error("MODEL_DOWNLOAD_FAILED")
@@ -88,6 +99,12 @@ class PersonalVoiceCommands(private val activity:Activity) {
         put("modelBytes",KokoroModelPin.BYTES);put("modelId",KokoroModelPin.DIR_NAME)
       });return
     }
+    if(args.action=="install_progress") {
+      invoke.resolve(JSObject().apply{
+        put("active",installActive);put("target",installTarget)
+        put("phase",installPhase);put("bytes",installBytes);put("totalBytes",installTotal)
+      });return
+    }
     if(!supported){invoke.reject("PERSONAL_VOICE_UNSUPPORTED_DEVICE");return}
     val id=args.requestId.ifEmpty{UUID.randomUUID().toString()}
     require(id.length<=80){"INVALID_REQUEST_ID"}
@@ -98,24 +115,38 @@ class PersonalVoiceCommands(private val activity:Activity) {
         if(cancel.get())throw CancellationException()
         when(args.action) {
           "install"->{
-            if(runCatching{models.verify()}.isFailure) {
-              synthesis.close();kokoroSynthesis.close()
-              val download=openHttpsDownload(PocketModelPin.URL)
-              try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
-                download.inputStream.use{models.install(it){cancel.get()}}
-              }finally{download.disconnect()}
-            }
-            models.verify();invoke.resolve()
+            try {
+              if(runCatching{models.verify()}.isFailure) {
+                synthesis.close();kokoroSynthesis.close()
+                updateInstallProgress("pocket","downloading",0L,PocketModelPin.BYTES)
+                val download=openHttpsDownload(PocketModelPin.URL)
+                try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
+                  download.inputStream.use{
+                    models.install(it,{cancel.get()}){phase,bytes,total->
+                      updateInstallProgress("pocket",phase,bytes,total)
+                    }
+                  }
+                }finally{download.disconnect()}
+              }
+              models.verify();invoke.resolve()
+            } finally { clearInstallProgress() }
           }
           "kokoro_install"->{
-            if(runCatching{kokoroModels.verify()}.isFailure) {
-              synthesis.close();kokoroSynthesis.close()
-              val download=openHttpsDownload(KokoroModelPin.URL)
-              try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
-                download.inputStream.use{kokoroModels.install(it){cancel.get()}}
-              }finally{download.disconnect()}
-            }
-            kokoroModels.verify();invoke.resolve()
+            try {
+              if(runCatching{kokoroModels.verify()}.isFailure) {
+                synthesis.close();kokoroSynthesis.close()
+                updateInstallProgress("kokoro","downloading",0L,KokoroModelPin.BYTES)
+                val download=openHttpsDownload(KokoroModelPin.URL)
+                try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
+                  download.inputStream.use{
+                    kokoroModels.install(it,{cancel.get()}){phase,bytes,total->
+                      updateInstallProgress("kokoro",phase,bytes,total)
+                    }
+                  }
+                }finally{download.disconnect()}
+              }
+              kokoroModels.verify();invoke.resolve()
+            } finally { clearInstallProgress() }
           }
           "save"->{
             require(args.reference.length<=960064){"INVALID_REFERENCE"}

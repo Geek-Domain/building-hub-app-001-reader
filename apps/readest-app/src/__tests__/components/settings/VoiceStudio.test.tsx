@@ -102,3 +102,18 @@ it('deletes both native reference and original only after confirmation', async (
   await waitFor(() => expect(state.command).toHaveBeenCalledWith({ action: 'delete', id: 'own' }));
   expect(state.deleteLocal).toHaveBeenCalledWith('own');
 });
+it('triggers model install cleanly even when crypto.randomUUID is unavailable', async () => {
+  const desc = Object.getOwnPropertyDescriptor(globalThis.crypto, 'randomUUID');
+  Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true });
+  try {
+    render(<VoiceStudio onBack={() => {}} />);
+    fireEvent.click(await screen.findByText('Install offline voice model (94 MB)'));
+    await waitFor(() =>
+      expect(state.command).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'install', requestId: expect.any(String) }),
+      ),
+    );
+  } finally {
+    if (desc) Object.defineProperty(globalThis.crypto, 'randomUUID', desc);
+  }
+});

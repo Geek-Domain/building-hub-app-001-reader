@@ -30,12 +30,17 @@ class KokoroModelFiles(private val root: File) {
     check(installed()) { "KOKORO_MODEL_NOT_INSTALLED" }
   }
 
-  fun install(input: InputStream, cancelled: () -> Boolean) {
+  fun install(
+    input: InputStream,
+    cancelled: () -> Boolean,
+    onProgress: (phase: String, bytes: Long, total: Long) -> Unit = { _, _, _ -> },
+  ) {
     check(root.mkdirs() || root.isDirectory)
     val archive = File(root, ".kokoro-${UUID.randomUUID()}.tar.bz2")
     val staging = File(root, ".kokoro-${UUID.randomUUID()}")
     try {
       var total = 0L
+      onProgress("downloading", 0L, KokoroModelPin.BYTES)
       archive.outputStream().use { out ->
         input.use { source ->
           val buffer = ByteArray(65536)
@@ -46,9 +51,11 @@ class KokoroModelFiles(private val root: File) {
             total += count
             require(total <= KokoroModelPin.BYTES) { "MODEL_ARCHIVE_SIZE" }
             out.write(buffer, 0, count)
+            onProgress("downloading", total, KokoroModelPin.BYTES)
           }
         }
       }
+      onProgress("extracting", KokoroModelPin.BYTES, KokoroModelPin.BYTES)
       require(total == KokoroModelPin.BYTES && fileSha(archive) == KokoroModelPin.SHA256) {
         "MODEL_ARCHIVE_HASH"
       }
@@ -94,6 +101,7 @@ class KokoroModelFiles(private val root: File) {
           File(staging, name).let { it.isFile && it.length() > 0L }
         }
       require(hasFiles && File(staging, "espeak-ng-data").isDirectory) { "MODEL_FILES_MISSING" }
+      onProgress("verifying", KokoroModelPin.BYTES, KokoroModelPin.BYTES)
       File(staging, "verified").writeText(KokoroModelPin.SHA256)
       if (cancelled()) throw CancellationException()
       if (directory.exists() && runCatching { verify() }.isSuccess) return

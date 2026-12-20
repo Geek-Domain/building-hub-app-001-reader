@@ -8,10 +8,13 @@ import {
 } from '@/services/tts/providers/personal';
 import {
   getKokoroVoiceStatus,
+  getVoiceInstallProgress,
   installKokoroModel,
   KOKORO_VOICES,
   type KokoroVoiceStatus,
+  type VoiceInstallProgress,
 } from '@/services/tts/providers/kokoro';
+import { createVoiceRequestId } from '@/services/tts/providers/requestId';
 import { CUSTOM_TTS_PROVIDER_ID } from '@/services/tts/providers/openaiCompatible';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import React, { useEffect, useRef, useState } from 'react';
@@ -27,6 +30,17 @@ import {
 } from '@/services/tts/personalVoice';
 import SubPageHeader from './SubPageHeader';
 import { BoxedList, SettingsRow } from './primitives';
+
+function formatInstallLabel(progress: VoiceInstallProgress | null, fallbackMb: number): string {
+  if (!progress || !progress.active) return `Starting download (${fallbackMb} MB)…`;
+  if (progress.phase === 'extracting') return 'Extracting model files…';
+  if (progress.phase === 'verifying') return 'Verifying model checksums…';
+  const total = progress.totalBytes > 0 ? progress.totalBytes : fallbackMb * 1024 * 1024;
+  const downloadedMb = Math.floor(progress.bytes / (1024 * 1024));
+  const totalMb = Math.max(1, Math.round(total / (1024 * 1024)));
+  const pct = Math.min(100, Math.floor((progress.bytes * 100) / total));
+  return `Downloading… ${downloadedMb} / ${totalMb} MB (${pct}%)`;
+}
 
 function LocalAudio({ audio, label }: { audio: Blob; label: string }) {
   const [url, setUrl] = useState('');
@@ -58,6 +72,8 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [kokoro, setKokoro] = useState<KokoroVoiceStatus | null>(null);
   const [kokoroVoiceId, setKokoroVoiceId] = useState<string>(KOKORO_VOICES[1]!.id);
   const [kokoroSelected, setKokoroSelected] = useState<string | null>(null);
+  const [installingTarget, setInstallingTarget] = useState<'pocket' | 'kokoro' | null>(null);
+  const [installProgress, setInstallProgress] = useState<VoiceInstallProgress | null>(null);
   const [generated, setGenerated] = useState<{ id: string; audio: Blob } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const nativeRecording = useRef(false);
@@ -284,7 +300,7 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setError('');
     try {
       const voice: PersonalVoice = {
-        id: crypto.randomUUID(),
+        id: createVoiceRequestId(),
         name: name.trim(),
         createdAt: Date.now(),
         source,
@@ -308,46 +324,59 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       setBusy(false);
     }
   };
-  const installModel = async () => {
-    const requestId = crypto.randomUUID();
-    nativeJob.current = requestId;
+  const runModelInstall = async (
+    target: 'pocket' | 'kokoro',
+    task: (requestId: string) => Promise<void>,
+    refresh: () => Promise<void>,
+    failureText: string,
+  ) => {
     setBusy(true);
+    setInstallingTarget(target);
+    setInstallProgress(null);
     setError('');
+    const poll = setInterval(() => {
+      void getVoiceInstallProgress().then((progress) => {
+        if (active.current && progress) setInstallProgress(progress);
+      });
+    }, 500);
     try {
-      await personalVoiceCommand({ action: 'install', requestId });
-      if (active.current) setNative(await getPersonalVoiceStatus());
-    } catch {
-      if (active.current)
-        setError(
-          _(
-            'Model installation failed or was cancelled. Check storage and your connection, then try again.',
-          ),
-        );
+      const requestId = createVoiceRequestId();
+      nativeJob.current = requestId;
+      await task(requestId);
+      if (active.current) await refresh();
+    } catch (err) {
+      if (active.current) {
+        const detail = err instanceof Error ? err.message : String(err || '');
+        setError(detail ? `${failureText} (${detail})` : failureText);
+      }
     } finally {
+      clearInterval(poll);
       nativeJob.current = null;
-      if (active.current) setBusy(false);
+      if (active.current) {
+        setInstallingTarget(null);
+        setInstallProgress(null);
+        setBusy(false);
+      }
     }
   };
-  const installKokoro = async () => {
-    const requestId = crypto.randomUUID();
-    nativeJob.current = requestId;
-    setBusy(true);
-    setError('');
-    try {
-      await installKokoroModel(requestId);
-      if (active.current) setKokoro(await getKokoroVoiceStatus());
-    } catch {
-      if (active.current)
-        setError(
-          _(
-            'Kokoro voice pack installation failed or was cancelled. Check storage and your connection, then try again.',
-          ),
-        );
-    } finally {
-      nativeJob.current = null;
-      if (active.current) setBusy(false);
-    }
-  };
+  const installModel = () =>
+    runModelInstall(
+      'pocket',
+      (requestId) => personalVoiceCommand({ action: 'install', requestId }),
+      async () => setNative(await getPersonalVoiceStatus()),
+      _(
+        'Model installation failed or was cancelled. Check storage and your connection, then try again.',
+      ),
+    );
+  const installKokoro = () =>
+    runModelInstall(
+      'kokoro',
+      (requestId) => installKokoroModel(requestId),
+      async () => setKokoro(await getKokoroVoiceStatus()),
+      _(
+        'Kokoro voice pack installation failed or was cancelled. Check storage and your connection, then try again.',
+      ),
+    );
   const selectKokoroVoice = (voiceId: string) => {
     if (!kokoro?.installed) return;
     TTSUtils.setDefaultVoice(CUSTOM_TTS_PROVIDER_ID, 'en', voiceId);
@@ -431,6 +460,26 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           if (!busy && !recording) onBack();
         }}
       />
+      {error && (
+        <p role='alert' className='bg-error/10 text-error rounded-lg p-3 text-sm'>
+          {error}
+        </p>
+      )}
+      {busy && (nativeJob.current || nativeAbort.current) && (
+        <button
+          type='button'
+          className='btn eink-bordered'
+          onClick={() => {
+            nativeAbort.current?.abort();
+            if (nativeJob.current)
+              void personalVoiceCommand({ action: 'cancel', requestId: nativeJob.current }).catch(
+                () => {},
+              );
+          }}
+        >
+          {_('Cancel current operation')}
+        </button>
+      )}
       <div role='status' className='eink-bordered bg-base-200 space-y-3 rounded-lg p-4'>
         <p>
           {native?.installed
@@ -452,9 +501,11 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             disabled={busy || recording}
             onClick={() => void installModel()}
           >
-            {native.installed
-              ? _('Verify or repair offline voice model')
-              : _('Install offline voice model (94 MB)')}
+            {installingTarget === 'pocket'
+              ? formatInstallLabel(installProgress, 94)
+              : native.installed
+                ? _('Verify or repair offline voice model')
+                : _('Install offline voice model (94 MB)')}
           </button>
         )}
         {native?.supported && (
@@ -482,9 +533,11 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             disabled={busy || recording}
             onClick={() => void installKokoro()}
           >
-            {kokoro.installed
-              ? _('Verify or repair Kokoro voices')
-              : _('Install Kokoro Expressive Voices (98 MB)')}
+            {installingTarget === 'kokoro'
+              ? formatInstallLabel(installProgress, 98)
+              : kokoro.installed
+                ? _('Verify or repair Kokoro voices')
+                : _('Install Kokoro Expressive Voices (98 MB)')}
           </button>
           {kokoro.installed && (
             <div className='space-y-2 pt-1'>
@@ -521,26 +574,6 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           )}
           <p>{_('Kokoro-82M by hexgrad, Apache 2.0. Runs offline via Sherpa ONNX.')}</p>
         </div>
-      )}
-      {error && (
-        <p role='alert' className='px-4'>
-          {error}
-        </p>
-      )}
-      {busy && (nativeJob.current || nativeAbort.current) && (
-        <button
-          type='button'
-          className='btn eink-bordered'
-          onClick={() => {
-            nativeAbort.current?.abort();
-            if (nativeJob.current)
-              void personalVoiceCommand({ action: 'cancel', requestId: nativeJob.current }).catch(
-                () => {},
-              );
-          }}
-        >
-          {_('Cancel current operation')}
-        </button>
       )}
       <BoxedList title={_('Add your voice')}>
         <SettingsRow label={_('Voice name')}>

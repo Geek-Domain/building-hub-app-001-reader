@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { isBuildingHub } from '@/services/buildingHub';
 import { isTauriAppPlatform } from '@/services/environment';
 import type { TTSVoice, TTSVoicesGroup } from '../types';
+import { createVoiceRequestId } from './requestId';
 import {
   SpeechSynthesisFatalError,
   type PrefetchOptions,
@@ -24,6 +25,14 @@ export interface KokoroVoiceStatus {
   modelId: string;
 }
 
+export interface VoiceInstallProgress {
+  active: boolean;
+  target: string;
+  phase: string;
+  bytes: number;
+  totalBytes: number;
+}
+
 export const KOKORO_VOICES: ReadonlyArray<TTSVoice> = [
   { id: 'kokoro:0', name: 'Kokoro Default', lang: 'en-US', gender: 'female', literalName: true },
   { id: 'kokoro:1', name: 'Bella', lang: 'en-US', gender: 'female', literalName: true },
@@ -41,7 +50,7 @@ export const KOKORO_VOICES: ReadonlyArray<TTSVoice> = [
 export const isKokoroVoiceId = (id: string): boolean => /^kokoro:(10|[0-9])$/.test(id);
 
 type KokoroCommand =
-  | { action: 'kokoro_status' | 'kokoro_release' }
+  | { action: 'kokoro_status' | 'kokoro_release' | 'install_progress' }
   | { action: 'kokoro_install'; requestId?: string }
   | { action: 'kokoro_synthesize'; id: string; text: string; requestId: string }
   | { action: 'cancel'; requestId: string };
@@ -67,6 +76,15 @@ export async function getKokoroVoiceStatus(): Promise<KokoroVoiceStatus> {
 
 export async function installKokoroModel(requestId?: string): Promise<void> {
   await kokoroCommand<void>({ action: 'kokoro_install', requestId });
+}
+
+export async function getVoiceInstallProgress(): Promise<VoiceInstallProgress | null> {
+  if (!isBuildingHub() || !isTauriAppPlatform()) return null;
+  try {
+    return await kokoroCommand<VoiceInstallProgress>({ action: 'install_progress' });
+  } catch {
+    return null;
+  }
 }
 
 export class KokoroSpeechProvider implements SpeechProvider {
@@ -128,7 +146,7 @@ export class KokoroSpeechProvider implements SpeechProvider {
     }
     const match = /^kokoro:(10|[0-9])$/.exec(req.voice);
     if (!match) throw new SpeechSynthesisFatalError('INVALID_KOKORO_VOICE');
-    const requestId = crypto.randomUUID();
+    const requestId = createVoiceRequestId();
     const abort = () => {
       void kokoroCommand({ action: 'cancel', requestId }).catch(() => {});
     };

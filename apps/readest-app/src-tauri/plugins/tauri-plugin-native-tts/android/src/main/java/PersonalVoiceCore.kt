@@ -97,17 +97,24 @@ class PocketModelFiles(private val root: File) {
     check(installed()){ "MODEL_NOT_INSTALLED" }
     check(PocketModelPin.FILES.all{(name,pin)->fileSha(File(directory,name))==pin.second}){ "MODEL_HASH_MISMATCH" }
   }
-  fun install(input:InputStream,cancelled:()->Boolean) {
+  fun install(
+    input:InputStream,
+    cancelled:()->Boolean,
+    onProgress:(phase:String,bytes:Long,total:Long)->Unit={_,_,_->}
+  ) {
     check(root.mkdirs()||root.isDirectory)
     val archive=File(root,".model-${UUID.randomUUID()}.tar.bz2")
     val staging=File(root,".model-${UUID.randomUUID()}")
     try {
       var total=0L
+      onProgress("downloading",0L,PocketModelPin.BYTES)
       archive.outputStream().use{out->input.use{source->
         val buffer=ByteArray(65536)
         while(true){if(cancelled())throw CancellationException();val count=source.read(buffer);if(count<0)break
-          total+=count;require(total<=PocketModelPin.BYTES){ "MODEL_ARCHIVE_SIZE" };out.write(buffer,0,count)}
+          total+=count;require(total<=PocketModelPin.BYTES){ "MODEL_ARCHIVE_SIZE" };out.write(buffer,0,count)
+          onProgress("downloading",total,PocketModelPin.BYTES)}
       }}
+      onProgress("extracting",PocketModelPin.BYTES,PocketModelPin.BYTES)
       require(total==PocketModelPin.BYTES && fileSha(archive)==PocketModelPin.SHA256){ "MODEL_ARCHIVE_HASH" }
       check(staging.mkdir())
       val found=mutableSetOf<String>()
@@ -131,6 +138,7 @@ class PocketModelFiles(private val root: File) {
         }
       }
       require(found==PocketModelPin.FILES.keys){ "MODEL_FILES_MISSING" }
+      onProgress("verifying",PocketModelPin.BYTES,PocketModelPin.BYTES)
       File(staging,"verified").writeText(PocketModelPin.SHA256)
       // Never overwrite a working installation during a failed/cancelled import.
       if(cancelled())throw CancellationException()

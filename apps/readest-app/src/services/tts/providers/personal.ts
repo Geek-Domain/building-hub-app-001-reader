@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { isBuildingHub } from '@/services/buildingHub';
 import { isTauriAppPlatform } from '@/services/environment';
 import type { TTSVoice, TTSVoicesGroup } from '../types';
+import { createVoiceRequestId } from './requestId';
 import {
   SpeechSynthesisFatalError,
   type PrefetchOptions,
@@ -129,7 +130,7 @@ export class PersonalSpeechProvider implements SpeechProvider {
       throw new SpeechSynthesisFatalError('PERSONAL_VOICE_ENGLISH_ONLY');
     const match = /^personal:([A-Za-z0-9_-]{1,80}):([a-f0-9]{64})$/.exec(req.voice);
     if (!match) throw new SpeechSynthesisFatalError('INVALID_PERSONAL_VOICE');
-    const requestId = crypto.randomUUID();
+    const requestId = createVoiceRequestId();
     const abort = () => {
       void personalVoiceCommand({ action: 'cancel', requestId }).catch(() => {});
     };
