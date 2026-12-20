@@ -48,13 +48,13 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
     vi.clearAllMocks();
   });
 
-  it('exposes 11 English US/UK Kokoro voices and validates voice IDs', () => {
-    expect(KOKORO_VOICES).toHaveLength(11);
+  it('exposes 27 English US/UK Kokoro voices and validates voice IDs', () => {
+    expect(KOKORO_VOICES).toHaveLength(27);
     expect(KOKORO_VOICES.some((v) => v.lang === 'en-US')).toBe(true);
     expect(KOKORO_VOICES.some((v) => v.lang === 'en-GB')).toBe(true);
     expect(isKokoroVoiceId('kokoro:0')).toBe(true);
-    expect(isKokoroVoiceId('kokoro:10')).toBe(true);
-    expect(isKokoroVoiceId('kokoro:11')).toBe(false);
+    expect(isKokoroVoiceId('kokoro:27')).toBe(true);
+    expect(isKokoroVoiceId('kokoro:28')).toBe(false);
     expect(isKokoroVoiceId('personal:abc:123')).toBe(false);
   });
 
@@ -63,8 +63,8 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
       .mockResolvedValueOnce({
         supported: true,
         installed: true,
-        modelBytes: 103248205,
-        modelId: 'kokoro-int8-en-v0_19',
+        modelBytes: 132353410,
+        modelId: 'kokoro-int8-multi-lang-v1_0',
       })
       .mockResolvedValueOnce(undefined);
 
@@ -87,8 +87,8 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
         return {
           supported: true,
           installed: true,
-          modelBytes: 103248205,
-          modelId: 'kokoro-int8-en-v0_19',
+          modelBytes: 132353410,
+          modelId: 'kokoro-int8-multi-lang-v1_0',
         };
       }
       if (payload.action === 'kokoro_synthesize') {
@@ -99,14 +99,14 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
 
     const provider = new KokoroSpeechProvider();
     expect(await provider.init()).toBe(true);
-    expect(await provider.getAllVoices()).toHaveLength(11);
+    expect(await provider.getAllVoices()).toHaveLength(27);
 
     const ac = new AbortController();
     const delivered: ArrayBuffer[] = [];
     provider.prefetch(
       [
-        { lang: 'en-US', voice: 'kokoro:1', text: 'First sentence.', pitch: 1 },
-        { lang: 'en-GB', voice: 'kokoro:7', text: 'Second sentence.', pitch: 1 },
+        { lang: 'en-US', voice: 'kokoro:3', text: 'First sentence.', pitch: 1 },
+        { lang: 'en-GB', voice: 'kokoro:21', text: 'Second sentence.', pitch: 1 },
       ],
       'listen',
       ac.signal,
@@ -114,7 +114,7 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
     );
 
     const res1 = await provider.synthesize(
-      { lang: 'en-US', voice: 'kokoro:1', text: 'First sentence.', pitch: 1 },
+      { lang: 'en-US', voice: 'kokoro:3', text: 'First sentence.', pitch: 1 },
       ac.signal,
     );
     expect(res1.audio.byteLength).toBe(60);
@@ -126,7 +126,7 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
       expect.objectContaining({
         payload: expect.objectContaining({
           action: 'kokoro_synthesize',
-          id: '1',
+          id: '3',
           text: 'First sentence.',
         }),
       }),
@@ -146,15 +146,15 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
         return {
           supported: true,
           installed: true,
-          modelBytes: 103248205,
-          modelId: 'kokoro-int8-en-v0_19',
+          modelBytes: 132353410,
+          modelId: 'kokoro-int8-multi-lang-v1_0',
         };
       }
       if (payload.action === 'status') {
         return {
           supported: true,
           installed: true,
-          modelBytes: 98336520,
+          modelBytes: 98337865,
           modelId: 'pocket',
           profiles: [{ id: 'own', name: 'My Voice', lang: 'en', fingerprint: fp, ready: true }],
         };
@@ -171,20 +171,20 @@ describe('KokoroSpeechProvider and UserSpeechProvider routing', () => {
     );
     expect(await userProvider.init()).toBe(true);
     const voices = await userProvider.getAllVoices();
-    expect(voices).toHaveLength(12);
+    expect(voices).toHaveLength(28);
 
     const groups = userProvider.groupVoices(voices);
     expect(groups.map((g) => g.id)).toEqual(['kokoro-tts', 'personal-tts']);
 
     const ac = new AbortController();
     await userProvider.synthesize(
-      { lang: 'en', voice: 'kokoro:9', text: 'British accent.', pitch: 1 },
+      { lang: 'en', voice: 'kokoro:26', text: 'British accent.', pitch: 1 },
       ac.signal,
     );
     expect(invokeMock).toHaveBeenLastCalledWith(
       'plugin:native-tts|personal_voice',
       expect.objectContaining({
-        payload: expect.objectContaining({ action: 'kokoro_synthesize', id: '9' }),
+        payload: expect.objectContaining({ action: 'kokoro_synthesize', id: '26' }),
       }),
     );
 

@@ -47,7 +47,7 @@ export const isPersonalVoiceId = (id: string) => id.startsWith('personal:');
 const unavailable: PersonalVoiceStatus = {
   supported: false,
   installed: false,
-  modelBytes: 98336520,
+  modelBytes: 98337865,
   modelId: 'pocket-en-int8-20260126',
   profiles: [],
 };

@@ -54,7 +54,7 @@ def main():
     if args.model:
         name = 'sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2'
         fetch(name, 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/' + name,
-              '2f3b88823cbbb9bf0b2477ec8ae7b3fec417b3a87b6bb5f256dba66f2ad967cb')
+              'f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293')
     print('Verified Sherpa 2.0.1 libraries prepared. Model installation is separate.')
 if __name__ == '__main__':
     main()

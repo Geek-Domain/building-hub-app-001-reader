@@ -70,7 +70,7 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [native, setNative] = useState<PersonalVoiceStatus | null>(null);
   const [kokoro, setKokoro] = useState<KokoroVoiceStatus | null>(null);
-  const [kokoroVoiceId, setKokoroVoiceId] = useState<string>(KOKORO_VOICES[1]!.id);
+  const [kokoroVoiceId, setKokoroVoiceId] = useState<string>(KOKORO_VOICES[0]!.id);
   const [kokoroSelected, setKokoroSelected] = useState<string | null>(null);
   const [installingTarget, setInstallingTarget] = useState<'pocket' | 'kokoro' | null>(null);
   const [installProgress, setInstallProgress] = useState<VoiceInstallProgress | null>(null);
@@ -521,10 +521,10 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <p>
             {kokoro.installed
               ? _(
-                  'Kokoro-82M expressive offline English voices (11 US/UK voices) are installed on this device.',
+                  'Kokoro-82M expressive offline English voices (27 US/UK voices) are installed on this device.',
                 )
               : _(
-                  'Install the free Kokoro-82M expressive English voice pack (11 natural US and British narrators) to listen completely offline on this device.',
+                  'Install the free Kokoro-82M expressive English voice pack (27 natural US and British narrators) to listen completely offline on this device.',
                 )}
           </p>
           <button
@@ -534,10 +534,10 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             onClick={() => void installKokoro()}
           >
             {installingTarget === 'kokoro'
-              ? formatInstallLabel(installProgress, 98)
+              ? formatInstallLabel(installProgress, 126)
               : kokoro.installed
                 ? _('Verify or repair Kokoro voices')
-                : _('Install Kokoro Expressive Voices (98 MB)')}
+                : _('Install Kokoro Expressive Voices (126 MB)')}
           </button>
           {kokoro.installed && (
             <div className='space-y-2 pt-1'>

@@ -19,11 +19,9 @@ class KokoroModelFiles(private val root: File) {
   fun installed(): Boolean {
     val verified = runCatching { File(directory, "verified").readText() }.getOrNull()
     if (verified != KokoroModelPin.SHA256) return false
-    val filesReady =
-      KokoroModelPin.REQUIRED_FILES.all { name ->
-        File(directory, name).let { it.isFile && it.length() > 0L }
-      }
-    return filesReady && File(directory, "espeak-ng-data").isDirectory
+    return KokoroModelPin.REQUIRED_FILES.all { name ->
+      File(directory, name).let { it.isFile && it.length() > 0L }
+    }
   }
 
   fun verify() {
@@ -100,7 +98,7 @@ class KokoroModelFiles(private val root: File) {
         KokoroModelPin.REQUIRED_FILES.all { name ->
           File(staging, name).let { it.isFile && it.length() > 0L }
         }
-      require(hasFiles && File(staging, "espeak-ng-data").isDirectory) { "MODEL_FILES_MISSING" }
+      require(hasFiles) { "MODEL_FILES_MISSING" }
       onProgress("verifying", KokoroModelPin.BYTES, KokoroModelPin.BYTES)
       File(staging, "verified").writeText(KokoroModelPin.SHA256)
       if (cancelled()) throw CancellationException()
@@ -112,6 +110,8 @@ class KokoroModelFiles(private val root: File) {
         error("MODEL_INSTALL_FAILED")
       }
       previous.deleteRecursively()
+      // Remove superseded v0.19 espeak-only directory so the device does not keep 150 MB of dead weights.
+      File(root, "kokoro-int8-en-v0_19").takeIf { it.exists() }?.deleteRecursively()
     } finally {
       archive.delete()
       staging.deleteRecursively()
@@ -125,7 +125,7 @@ class KokoroSynthesis(private val models: KokoroModelFiles) : AutoCloseable {
 
   @Synchronized
   fun synthesize(speakerId: Int, text: String, cancelled: () -> Boolean): PersonalVoiceAudio {
-    require(speakerId in 0..10) { "INVALID_KOKORO_SPEAKER" }
+    require(speakerId in 0..53) { "INVALID_KOKORO_SPEAKER" }
     require(text.isNotBlank() && text.length <= 4000) { "TEXT_LENGTH_LIMIT" }
     if (cancelled()) throw CancellationException()
     val began = System.nanoTime()
@@ -134,6 +134,7 @@ class KokoroSynthesis(private val models: KokoroModelFiles) : AutoCloseable {
         ?: run {
           models.verify()
           fun path(name: String) = File(models.directory, name).absolutePath
+          // sherpa-onnx >= 2.0.0 removed espeak-ng and ignores dataDir; US+UK lexicons handle English offline.
           OfflineTts(
               config =
                 OfflineTtsConfig(
@@ -144,7 +145,8 @@ class KokoroSynthesis(private val models: KokoroModelFiles) : AutoCloseable {
                           model = path("model.int8.onnx"),
                           voices = path("voices.bin"),
                           tokens = path("tokens.txt"),
-                          dataDir = path("espeak-ng-data"),
+                          dataDir = "",
+                          lexicon = "${path("lexicon-us-en.txt")},${path("lexicon-gb-en.txt")}",
                           lengthScale = 1.0f,
                         ),
                       numThreads = minOf(4, Runtime.getRuntime().availableProcessors()),

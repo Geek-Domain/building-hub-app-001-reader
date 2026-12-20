@@ -190,7 +190,11 @@ class PersonalVoiceCommands(private val activity:Activity) {
       }catch(_:CancellationException){invoke.reject("VOICE_CANCELLED")}
       catch(_:LinkageError){invoke.reject("VOICE_RUNTIME_UNAVAILABLE")}
       catch(_:OutOfMemoryError){synthesis.close();kokoroSynthesis.close();invoke.reject("VOICE_MEMORY_LIMIT")}
-      catch(error:Exception){invoke.reject(error.message?.takeIf{it.matches(Regex("[A-Z0-9_]+"))}?:"PERSONAL_VOICE_FAILED")}
+      catch(error:Exception){
+        android.util.Log.e("PersonalVoice", "action=${args.action} failed", error)
+        val detail = error.message?.replace(Regex("[\\r\\n]+"), " ")?.trim()?.take(120)
+        invoke.reject(if (!detail.isNullOrEmpty()) detail else "PERSONAL_VOICE_FAILED")
+      }
       finally{jobs.remove(id,cancel);cancelledRequests.remove(id)}
     }
   }

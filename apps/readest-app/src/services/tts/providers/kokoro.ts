@@ -15,8 +15,8 @@ import {
 const MAX_PREFETCH_ENTRIES = 6;
 const PREFETCH_BATCH_LIMIT = 4;
 
-export const KOKORO_MODEL_BYTES = 103248205;
-export const KOKORO_MODEL_ID = 'kokoro-int8-en-v0_19';
+export const KOKORO_MODEL_BYTES = 132353410;
+export const KOKORO_MODEL_ID = 'kokoro-int8-multi-lang-v1_0';
 
 export interface KokoroVoiceStatus {
   supported: boolean;
@@ -34,20 +34,36 @@ export interface VoiceInstallProgress {
 }
 
 export const KOKORO_VOICES: ReadonlyArray<TTSVoice> = [
-  { id: 'kokoro:0', name: 'Kokoro Default', lang: 'en-US', gender: 'female', literalName: true },
-  { id: 'kokoro:1', name: 'Bella', lang: 'en-US', gender: 'female', literalName: true },
-  { id: 'kokoro:2', name: 'Nicole', lang: 'en-US', gender: 'female', literalName: true },
-  { id: 'kokoro:3', name: 'Sarah', lang: 'en-US', gender: 'female', literalName: true },
-  { id: 'kokoro:4', name: 'Sky', lang: 'en-US', gender: 'female', literalName: true },
-  { id: 'kokoro:5', name: 'Adam', lang: 'en-US', gender: 'male', literalName: true },
-  { id: 'kokoro:6', name: 'Michael', lang: 'en-US', gender: 'male', literalName: true },
-  { id: 'kokoro:7', name: 'Emma', lang: 'en-GB', gender: 'female', literalName: true },
-  { id: 'kokoro:8', name: 'Isabella', lang: 'en-GB', gender: 'female', literalName: true },
-  { id: 'kokoro:9', name: 'George', lang: 'en-GB', gender: 'male', literalName: true },
-  { id: 'kokoro:10', name: 'Lewis', lang: 'en-GB', gender: 'male', literalName: true },
+  { id: 'kokoro:3', name: 'Heart', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:2', name: 'Bella', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:6', name: 'Nicole', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:9', name: 'Sarah', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:10', name: 'Sky', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:0', name: 'Alloy', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:1', name: 'Aoede', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:4', name: 'Jessica', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:5', name: 'Kore', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:7', name: 'Nova', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:8', name: 'River', lang: 'en-US', gender: 'female', literalName: true },
+  { id: 'kokoro:11', name: 'Adam', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:16', name: 'Michael', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:12', name: 'Echo', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:13', name: 'Eric', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:14', name: 'Fenrir', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:15', name: 'Liam', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:17', name: 'Onyx', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:18', name: 'Puck', lang: 'en-US', gender: 'male', literalName: true },
+  { id: 'kokoro:21', name: 'Emma', lang: 'en-GB', gender: 'female', literalName: true },
+  { id: 'kokoro:22', name: 'Isabella', lang: 'en-GB', gender: 'female', literalName: true },
+  { id: 'kokoro:20', name: 'Alice', lang: 'en-GB', gender: 'female', literalName: true },
+  { id: 'kokoro:23', name: 'Lily', lang: 'en-GB', gender: 'female', literalName: true },
+  { id: 'kokoro:26', name: 'George', lang: 'en-GB', gender: 'male', literalName: true },
+  { id: 'kokoro:27', name: 'Lewis', lang: 'en-GB', gender: 'male', literalName: true },
+  { id: 'kokoro:24', name: 'Daniel', lang: 'en-GB', gender: 'male', literalName: true },
+  { id: 'kokoro:25', name: 'Fable', lang: 'en-GB', gender: 'male', literalName: true },
 ];
 
-export const isKokoroVoiceId = (id: string): boolean => /^kokoro:(10|[0-9])$/.test(id);
+export const isKokoroVoiceId = (id: string): boolean => /^kokoro:(?:[0-9]|1[0-9]|2[0-7])$/.test(id);
 
 type KokoroCommand =
   | { action: 'kokoro_status' | 'kokoro_release' | 'install_progress' }
@@ -144,8 +160,9 @@ export class KokoroSpeechProvider implements SpeechProvider {
     if (req.lang.toLowerCase().split('-')[0] !== 'en') {
       throw new SpeechSynthesisFatalError('KOKORO_ENGLISH_ONLY');
     }
-    const match = /^kokoro:(10|[0-9])$/.exec(req.voice);
+    const match = /^kokoro:(?:[0-9]|1[0-9]|2[0-7])$/.exec(req.voice);
     if (!match) throw new SpeechSynthesisFatalError('INVALID_KOKORO_VOICE');
+    const sid = req.voice.slice('kokoro:'.length);
     const requestId = createVoiceRequestId();
     const abort = () => {
       void kokoroCommand({ action: 'cancel', requestId }).catch(() => {});
@@ -154,7 +171,7 @@ export class KokoroSpeechProvider implements SpeechProvider {
     try {
       const result = await kokoroCommand<{ audio: string }>({
         action: 'kokoro_synthesize',
-        id: match[1]!,
+        id: sid,
         text: req.text,
         requestId,
       });
