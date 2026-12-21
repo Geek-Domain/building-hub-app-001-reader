@@ -1,0 +1,298 @@
+diff --git a/tts.js b/tts.js
+index c656abb..ba33915 100644
+--- a/tts.js
++++ b/tts.js
+@@ -178,7 +178,181 @@ const skipLineHyphens = nodeFilter => nodeFilter && (node =>
+ // hyphenated across the break when the next line goes on in lowercase
+ // (explanator-ily), keeping it before a capital (Javier-Castellanos). The
+ // space is a text node of its own beside the <br>, where it doesn't render.
+-const joinPDFLines = (doc, textLayer) => {
++const isRejectedByAncestor = (node, root, nodeFilter) => {
++    if (!nodeFilter) return false
++    for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
++        if (nodeFilter(el) === NodeFilter.FILTER_REJECT) return true
++    }
++    return false
++}
++
++const getPDFNodeMetrics = (node, textLayer, layerRect) => {
++    let topPct = null
++    let fontSize = 0
++    for (let el = node.parentElement; el && el !== textLayer; el = el.parentElement) {
++        const rawStyle = el.getAttribute?.('style') || ''
++        if (topPct === null) {
++            const topStyle = el.style?.top || rawStyle.match(/(?:^|;)\s*top\s*:\s*([^;]+)/i)?.[1]?.trim() || ''
++            if (topStyle.endsWith('%')) {
++                const parsed = parseFloat(topStyle)
++                if (Number.isFinite(parsed)) topPct = parsed
++            }
++        }
++        if (!fontSize) {
++            const fontStyle = el.style?.fontSize || rawStyle.match(/(?:^|;)\s*font-size\s*:\s*([^;]+)/i)?.[1]?.trim() || ''
++            const match = fontStyle.match(/(\d+(?:\.\d+)?)px/i)
++            if (match) {
++                const parsed = parseFloat(match[1])
++                if (Number.isFinite(parsed) && parsed > 0) fontSize = parsed
++            }
++        }
++        if (topPct !== null && fontSize > 0) break
++    }
++    if ((topPct === null || !fontSize) && node.parentElement && layerRect && layerRect.height > 0) {
++        const rect = node.parentElement.getBoundingClientRect?.()
++        if (rect && rect.height > 0) {
++            if (topPct === null) topPct = ((rect.top - layerRect.top) / layerRect.height) * 100
++            if (!fontSize) fontSize = rect.height
++        }
++    }
++    return { topPct, fontSize }
++}
++
++const standalonePageNumberRe =
++    /^(?:[-–—]\s*)?(?:page\s*)?(?:\d{1,5}(?:\s*(?:of|\/)\s*\d{1,5})?|[ivxlcdm]{1,8})(?:\s*[-–—])?$/i
++const edgePageMarkerHeaderRe =
++    /^(?:\d{1,5}|[ivxlcdm]{1,8})\s+\S|\S\s+(?:\d{1,5}|[ivxlcdm]{1,8})$/i
++const sentenceEndRe = /[.!?]["”’)\]]*$/
++const pdfFootnoteStartRe = /^\s*(?:\d{1,3}|[†‡*§])[.)]?\s+\S/
++
++const findSkippedPDFTextNodes = (doc, textLayer, nodeFilter) => {
++    const skipped = new Set()
++    const layerRect = textLayer.getBoundingClientRect?.()
++    const walker = doc.createTreeWalker(textLayer, NodeFilter.SHOW_TEXT)
++    const items = []
++    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
++        if (!node.nodeValue || !node.nodeValue.trim()) continue
++        if (isRejectedByAncestor(node, textLayer, nodeFilter)) {
++            skipped.add(node)
++            continue
++        }
++        const { topPct, fontSize } = getPDFNodeMetrics(node, textLayer, layerRect)
++        if (topPct !== null) items.push({ node, topPct, fontSize, text: node.nodeValue })
++    }
++    if (!items.length) return skipped
++
++    items.sort((a, b) => a.topPct - b.topPct)
++    const lines = []
++    for (const item of items) {
++        const prevLine = lines[lines.length - 1]
++        if (prevLine && Math.abs(item.topPct - prevLine.topPct) <= 0.6) {
++            prevLine.items.push(item)
++        } else {
++            lines.push({ topPct: item.topPct, items: [item] })
++        }
++    }
++    // Leave synthetic DOM tests and sparse cover/title pages intact.
++    if (lines.length < 4) return skipped
++
++    const lineFontSizes = []
++    for (const line of lines) {
++        line.text = line.items.map(i => i.text).join(' ').replace(/\s+/g, ' ').trim()
++        const sizes = line.items.map(i => i.fontSize).filter(s => s > 0).sort((a, b) => a - b)
++        line.fontSize = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0
++        if (line.fontSize > 0) lineFontSizes.push(line.fontSize)
++    }
++    let medianFontSize = 0
++    const bodyPool = lines.filter(l => l.topPct > 13 && l.topPct < 86 && l.fontSize > 0)
++    const sizeSource = bodyPool.length ? bodyPool : lines.filter(l => l.fontSize > 0)
++    if (sizeSource.length) {
++        let totalChars = 0
++        const buckets = new Map()
++        for (const l of sizeSource) {
++            const w = Math.max(1, l.text.length)
++            totalChars += w
++            buckets.set(l.fontSize, (buckets.get(l.fontSize) || 0) + w)
++        }
++        let acc = 0
++        for (const [size, w] of [...buckets.entries()].sort((a, b) => a[0] - b[0])) {
++            acc += w
++            if (acc >= totalChars / 2) {
++                medianFontSize = size
++                break
++            }
++        }
++    }
++
++    const skipLine = line => {
++        line.skipped = true
++        for (const item of line.items) skipped.add(item.node)
++    }
++
++    const topScanLimit = Math.min(2, lines.length - 1)
++    for (let i = 0; i < topScanLimit; i++) {
++        const line = lines[i]
++        if (line.topPct > 13) break
++        if (standalonePageNumberRe.test(line.text)) {
++            skipLine(line)
++            continue
++        }
++        const nextLine = lines[i + 1]
++        const isolatedTop = nextLine && nextLine.topPct - line.topPct >= 2.2
++        const smallerTop = medianFontSize > 0 && line.fontSize > 0 && line.fontSize <= medianFontSize * 0.96
++        if (
++            line.text.length <= 95 &&
++            !sentenceEndRe.test(line.text) &&
++            (edgePageMarkerHeaderRe.test(line.text) || isolatedTop || smallerTop)
++        ) {
++            skipLine(line)
++        } else {
++            break
++        }
++    }
++
++    const bottomScanStart = Math.max(topScanLimit, lines.length - 2)
++    for (let i = lines.length - 1; i >= bottomScanStart; i--) {
++        const line = lines[i]
++        if (line.topPct < 86 || line.skipped) continue
++        if (standalonePageNumberRe.test(line.text)) {
++            skipLine(line)
++            continue
++        }
++        const prevLine = lines[i - 1]
++        const isolatedBottom = prevLine && line.topPct - prevLine.topPct >= 2.2
++        const smallerBottom = medianFontSize > 0 && line.fontSize > 0 && line.fontSize <= medianFontSize * 0.96
++        if (
++            line.text.length <= 95 &&
++            !sentenceEndRe.test(line.text) &&
++            (edgePageMarkerHeaderRe.test(line.text) || isolatedBottom || smallerBottom)
++        ) {
++            skipLine(line)
++        }
++    }
++
++    if (medianFontSize > 0) {
++        let inBottomFootnote = false
++        for (const line of lines) {
++            if (line.skipped || line.topPct < 72 || line.fontSize <= 0) {
++                if (line.topPct >= 72 && line.fontSize > medianFontSize * 0.92) {
++                    inBottomFootnote = false
++                }
++                continue
++            }
++            if (line.fontSize <= medianFontSize * 0.88 && pdfFootnoteStartRe.test(line.text)) {
++                inBottomFootnote = true
++                skipLine(line)
++            } else if (inBottomFootnote && line.fontSize <= medianFontSize * 0.9) {
++                skipLine(line)
++            } else {
++                inBottomFootnote = false
++            }
++        }
++    }
++
++    return skipped
++}
++
++const joinPDFLines = (doc, textLayer, skippedNodes) => {
+     const walker = doc.createTreeWalker(textLayer, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+     const wraps = []
+     let last = null, br = null
+@@ -187,7 +361,7 @@ const joinPDFLines = (doc, textLayer) => {
+             if (node.localName === 'br') br = last ? { br: node, before: last } : null
+             continue
+         }
+-        if (!node.nodeValue) continue
++        if (!node.nodeValue || (skippedNodes?.has(node) && node.parentNode?.localName !== LINE_HYPHEN)) continue
+         if (br) wraps.push({ ...br, after: node })
+         br = null
+         last = node
+@@ -212,16 +386,43 @@ const joinPDFLines = (doc, textLayer) => {
+ // Text nodes are split at sentence boundaries so that every block range
+ // aligns with node edges — this prevents the text walker from including
+ // text outside the sentence in word marks.
+-function* getPDFSentenceBlocks(doc, textLayer) {
+-    joinPDFLines(doc, textLayer)
++function* getPDFSentenceBlocks(doc, textLayer, nodeFilter) {
++    const skippedNodes = findSkippedPDFTextNodes(doc, textLayer, nodeFilter)
++    joinPDFLines(doc, textLayer, skippedNodes)
+     const collectNodes = () => {
+         const w = doc.createTreeWalker(textLayer, NodeFilter.SHOW_TEXT)
+         const res = []
+-        for (let n = w.nextNode(); n; n = w.nextNode()) res.push(n)
+-        return res
++        const breakBefore = new Set()
++        let pendingWs = []
++        let hasKept = false
++        let sawGap = false
++        for (let n = w.nextNode(); n; n = w.nextNode()) {
++            const hasText = Boolean(n.nodeValue?.trim())
++            if (skippedNodes.has(n)) {
++                if (hasText && n.parentNode?.localName !== LINE_HYPHEN) {
++                    sawGap = true
++                    pendingWs = []
++                }
++                continue
++            }
++            if (!hasText) {
++                if (hasKept && !sawGap) pendingWs.push(n)
++                continue
++            }
++            if (sawGap && res.length > 0) {
++                breakBefore.add(res.length)
++            } else if (pendingWs.length > 0) {
++                for (const ws of pendingWs) res.push(ws)
++            }
++            pendingWs = []
++            sawGap = false
++            hasKept = true
++            res.push(n)
++        }
++        return { res, breakBefore }
+     }
+ 
+-    let nodes = collectNodes()
++    let { res: nodes } = collectNodes()
+     if (!nodes.length) return
+ 
+     const fullText = nodes.map(n => n.nodeValue).join('')
+@@ -250,15 +451,18 @@ function* getPDFSentenceBlocks(doc, textLayer) {
+         }
+     }
+ 
+-    // Re-collect nodes after splits and group into sentence blocks
+-    nodes = collectNodes()
++    // Re-collect nodes after splits and group into sentence blocks, breaking
++    // across any skipped header/footer/footnote gap so ranges never span over them.
++    const collected = collectNodes()
++    nodes = collected.res
++    const breakBefore = collected.breakBefore
+     cum = 0
+     let groupStart = 0
+     let blockCount = 0
+ 
+     for (let i = 0; i < nodes.length; i++) {
+         cum += nodes[i].nodeValue.length
+-        const isEnd = i === nodes.length - 1 || boundaries.has(cum)
++        const isEnd = i === nodes.length - 1 || boundaries.has(cum) || breakBefore.has(i + 1)
+         if (isEnd) {
+             const range = doc.createRange()
+             range.setStart(nodes[groupStart], 0)
+@@ -280,7 +484,7 @@ function* getBlocks(doc, nodeFilter) {
+     // For PDF text layers, yield sentence-level blocks
+     const textLayer = root.querySelector?.('.textLayer')
+     if (textLayer) {
+-        yield* getPDFSentenceBlocks(doc, textLayer)
++        yield* getPDFSentenceBlocks(doc, textLayer, nodeFilter)
+         return
+     }
+ 
+@@ -311,10 +515,17 @@ function* getBlocks(doc, nodeFilter) {
+         }
+         if (blockTags.has(name)) {
+             if (last) {
+-                last.setEndBefore(node)
+-                if (!rangeIsEmpty(last)) {
+-                    yield last
+-                    last = null
++                const startNode = last.startContainer
++                if (startNode.nodeType === 1 && last.startOffset === 0
++                        && startNode.nextSibling === node
++                        && !startNode.textContent.trim()) {
++                    // Empty sibling element: skip setEndBefore/range.toString() O(N) body scan.
++                } else {
++                    last.setEndBefore(node)
++                    if (!rangeIsEmpty(last)) {
++                        yield last
++                        last = null
++                    }
+                 }
+             }
+             // Reuse the range of an empty block: a document updates every

@@ -778,7 +778,7 @@ export class BufferedTTSClient implements TTSClient {
     sentences: { lang: string; text: string }[],
     signal?: AbortSignal,
   ): Promise<boolean> {
-    if (!this.provider.prefetch) return false;
+    if (!this.provider.prefetch || this.provider.serialDownload) return false;
     const reqs: SpeechSynthesisRequest[] = [];
     for (const { lang, text } of sentences) {
       const voice = await this.getVoiceIdFromLang(lang);

@@ -102,7 +102,10 @@ const playAudio = (data: ArrayBuffer, rate: number, signal: AbortSignal, onStart
   new Promise<void>((resolve, reject) => {
     const element = (audio ??= new Audio());
     const url = URL.createObjectURL(new Blob([data], { type: audioType(data) }));
+    let settled = false;
     const done = (error?: unknown) => {
+      if (settled) return;
+      settled = true;
       element.onplaying = element.onended = element.onerror = null;
       signal.removeEventListener('abort', onAbort);
       URL.revokeObjectURL(url);
@@ -125,17 +128,48 @@ const playAudio = (data: ArrayBuffer, rate: number, signal: AbortSignal, onStart
     });
   });
 
+const EDGE_PREVIEW_MAX_ATTEMPTS = 3;
+
+const sleepWithAbort = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+
 // The free wss transport is blocked on some networks; signed-in web readers
 // fall back to the proxy route, as reading does (EdgeTTSClient.init).
-const synthesizeEdge = async ({ voiceId, lang, text }: VoicePreview) => {
+// Retry transient Edge wss failures (e.g. intermittent HTTP 429 rate limits)
+// up to EDGE_PREVIEW_MAX_ATTEMPTS times before surfacing an error.
+const synthesizeEdge = async ({ voiceId, lang, text }: VoicePreview, signal: AbortSignal) => {
   const payload = { lang, text, voice: voiceId, rate: 1, pitch: 1 };
-  try {
-    return (await new EdgeSpeechTTS('wss').createAudioData(payload)).data;
-  } catch (error) {
-    if (isTauriAppPlatform()) throw error;
-    if (!(await getAccessToken())) throw new Error('NOT_AUTHENTICATED');
-    return (await new EdgeSpeechTTS('https').createAudioData(payload)).data;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= EDGE_PREVIEW_MAX_ATTEMPTS; attempt++) {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    try {
+      return (await new EdgeSpeechTTS('wss').createAudioData(payload, signal)).data;
+    } catch (error) {
+      lastError = error;
+      if (signal.aborted) throw error;
+      if (error instanceof Error && error.message === 'No audio data received.') break;
+      if (attempt < EDGE_PREVIEW_MAX_ATTEMPTS) {
+        await sleepWithAbort(350 * attempt, signal);
+      }
+    }
   }
+  if (isTauriAppPlatform() || isBuildingHub()) throw lastError;
+  if (!(await getAccessToken())) throw new Error('NOT_AUTHENTICATED');
+  return (await new EdgeSpeechTTS('https').createAudioData(payload, signal)).data;
 };
 
 // Held while speaking: Chrome may collect an utterance mid-speech and never
@@ -202,8 +236,7 @@ export const playVoicePreview = async (
   }
   let data: ArrayBuffer;
   if (engine === EDGE_TTS_ENGINE) {
-    if (isBuildingHub()) throw new Error('ONLINE_VOICE_DISABLED');
-    data = await synthesizeEdge(preview);
+    data = await synthesizeEdge(preview, signal);
   } else if (engine === READEST_TTS_ENGINE) {
     data = await fetchReadestVoicePreview({ text, voice: voiceId, lang }, signal);
   } else if (engine === CUSTOM_TTS_PROVIDER_ID) {

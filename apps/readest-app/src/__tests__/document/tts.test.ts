@@ -628,6 +628,36 @@ describe('TTS', () => {
       expect(spoken).not.toContain('https://example.com');
       expect(spoken).not.toContain('Ignored footnote body');
     });
+
+    it('filters out running headers, footers, pagebreaks, aria-hidden nodes, and section footnotes', () => {
+      const doc = createXHTMLDoc(
+        '<header>xiv Running Header</header>' +
+          '<div role="doc-pageheader">Chapter One</div>' +
+          '<span epub:type="pagebreak" id="pg14">14</span>' +
+          '<span aria-hidden="true">Hidden screen text.</span>' +
+          '<p>Spoken body sentence one.<a href="#fn1">[1a]</a></p>' +
+          '<section epub:type="footnotes"><p>Section footnote body.</p></section>' +
+          '<div class="md-footnotes"><ol><li>Markdown footnote body.</li></ol></div>' +
+          '<div role="doc-pagefooter">42</div>' +
+          '<footer>Footer copyright line</footer>',
+        { 'xmlns:epub': 'http://www.idpf.org/2007/ops' },
+      );
+      const tts = new TTS(doc, textWalker, ttsNodeFilter, highlight, 'sentence');
+      const all: string[] = [];
+      for (let s = tts.start(); s; s = tts.next()) {
+        all.push(stripTags(s).replace(/\s+/g, ' ').trim());
+      }
+      const spoken = all.join(' ');
+      expect(spoken).toContain('Spoken body sentence one.');
+      expect(spoken).not.toContain('Running Header');
+      expect(spoken).not.toContain('Chapter One');
+      expect(spoken).not.toContain('Hidden screen text');
+      expect(spoken).not.toContain('Section footnote body');
+      expect(spoken).not.toContain('Markdown footnote body');
+      expect(spoken).not.toContain('Footer copyright line');
+      expect(spoken).not.toContain('14');
+      expect(spoken).not.toContain('42');
+    });
   });
 });
 

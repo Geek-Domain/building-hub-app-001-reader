@@ -539,5 +539,36 @@ describe('PDF TTS', () => {
       expect(range).toBeTruthy();
       expect(highlight).toHaveBeenCalled();
     });
+
+    it('filters PDF running headers, footers, page numbers, and small bottom footnotes', () => {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(
+        `<!DOCTYPE html><html lang="en"><body>
+          <div id="canvas"><canvas></canvas></div>
+          <div class="textLayer">
+            <span style="top: 7.5%; left: 12%; font-size: calc(var(--total-scale-factor)*9.5px);">xiv</span>
+            <span style="top: 7.5%; left: 72%; font-size: calc(var(--total-scale-factor)*9.5px);">Acknowledgements</span><br>
+            <span style="top: 15.0%; left: 12%; font-size: calc(var(--total-scale-factor)*12px);">The reform team met every morning.</span><br>
+            <span style="top: 22.0%; left: 12%; font-size: calc(var(--total-scale-factor)*12px);">Everyone worked hard to pass the budget.</span><br>
+            <span style="top: 80.5%; left: 12%; font-size: calc(var(--total-scale-factor)*8.5px);">1 See Ministry of Finance Annual Report, p. 42.</span><br>
+            <span style="top: 90.0%; left: 48%; font-size: calc(var(--total-scale-factor)*9.5px);">14</span>
+          </div>
+          <div class="annotationLayer"></div>
+        </body></html>`,
+        'text/html',
+      );
+      const tts = new TTS(doc, textWalker, createTTSNodeFilter(), highlight, 'sentence');
+      const all: string[] = [];
+      for (let s = tts.start(); s; s = tts.next()) {
+        all.push(stripTags(s).replace(/\s+/g, ' ').trim());
+      }
+      const spoken = all.join(' ');
+      expect(spoken).toContain('The reform team met every morning.');
+      expect(spoken).toContain('Everyone worked hard to pass the budget.');
+      expect(spoken).not.toContain('xiv');
+      expect(spoken).not.toContain('Acknowledgements');
+      expect(spoken).not.toContain('See Ministry of Finance Annual Report');
+      expect(spoken).not.toContain('14');
+    });
   });
 });

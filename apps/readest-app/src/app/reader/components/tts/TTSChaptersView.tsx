@@ -54,6 +54,14 @@ const TTSChaptersView: React.FC<TTSChaptersViewProps> = ({
     activeRowRef.current?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
   }, []);
 
+  if (!downloads.supported) {
+    return (
+      <p className='px-2 py-4 text-sm' role='status'>
+        {_('Chapter audio downloads are unavailable for this voice. Use Read Aloud instead.')}
+      </p>
+    );
+  }
+
   return (
     <div className='flex w-full flex-col pb-4'>
       <div className='flex items-center justify-between gap-2 px-2 py-1'>

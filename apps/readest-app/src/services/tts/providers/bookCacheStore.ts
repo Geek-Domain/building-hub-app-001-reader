@@ -10,6 +10,7 @@
 // OPFS in the browser (where supported). Compaction runs debounced after
 // manifest updates and once more at session close.
 
+import { isBuildingHub } from '@/services/buildingHub';
 import { isTauriAppPlatform } from '@/services/environment';
 import type { BookDataListings } from '@/services/sync/bookData/engine';
 import type { BookDataDestination } from '@/services/sync/bookData/types';
@@ -22,8 +23,12 @@ import { SqliteTTSCacheStore, TTSPackFs } from './sqliteCacheStore';
 
 const CONFIG_KEY = 'readest-tts-cache';
 const DEFAULT_BUDGET_MB = 200;
+const BUILDING_HUB_BUDGET_MB = 2048;
 const COMPACT_DEBOUNCE_MS = 30_000;
 const DOWNLOADS_MARKER = 'downloads.json';
+
+const getDefaultBudgetMB = (): number =>
+  isBuildingHub() ? BUILDING_HUB_BUDGET_MB : DEFAULT_BUDGET_MB;
 
 // The sync round in flight per book, shared by every store of that book.
 const syncRounds = new Map<string, Promise<void>>();
@@ -49,12 +54,13 @@ export const getTTSCacheConfig = (): TTSCacheConfig => {
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
     const parsed = raw ? (JSON.parse(raw) as Partial<TTSCacheConfig>) : {};
+    const fallbackBudgetMB = getDefaultBudgetMB();
     return {
       enabled: parsed.enabled !== false,
-      budgetMB: typeof parsed.budgetMB === 'number' ? parsed.budgetMB : DEFAULT_BUDGET_MB,
+      budgetMB: typeof parsed.budgetMB === 'number' ? parsed.budgetMB : fallbackBudgetMB,
     };
   } catch {
-    return { enabled: true, budgetMB: DEFAULT_BUDGET_MB };
+    return { enabled: true, budgetMB: getDefaultBudgetMB() };
   }
 };
 
@@ -374,6 +380,7 @@ export class BookTTSCacheStore implements TTSCacheStore {
   // Rounds for one book run one after another: overlapping rounds would both
   // see a pack missing and upload it twice, through the same Cache file.
   #syncPacks(bookHash: string, store: SqliteTTSCacheStore, direction: 'push' | 'both'): void {
+    if (isBuildingHub()) return;
     const round = async () => {
       const [
         { getBookDataDestinations },

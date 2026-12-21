@@ -92,7 +92,7 @@ import {
 import { getCurrentRendererLayout, useDuoPose } from '@/hooks/useDuoPose';
 import { applyRendererLayout } from '@/utils/duo';
 import { getLockedPanX } from '../utils/lockedPan';
-import { getDirFromUILanguage } from '@/utils/rtl';
+import { getDirFromLanguage, getDirFromUILanguage } from '@/utils/rtl';
 import { isTauriAppPlatform } from '@/services/environment';
 import { TransformContext } from '@/services/transformers/types';
 import { transformContent } from '@/services/transformService';
@@ -506,6 +506,7 @@ const FoliateViewer: React.FC<{
                 'whitespace',
                 'language',
                 'sanitizer',
+                'emDash',
                 'simplecc',
                 'nbsp',
                 'proofread',
@@ -558,8 +559,12 @@ const FoliateViewer: React.FC<{
         writingDir?.vertical || viewSettings.writingMode.includes('vertical') || false;
       // Fixed-layout books carry no writing mode; their direction may come
       // from the document itself (PDF ViewerPreferences /Direction /R2L). The
-      // UI language is the last resort, for a book that says nothing at all.
-      const documentRtl = writingDir?.rtl || getDirFromUILanguage() === 'rtl' || false;
+      // UI language is the last resort only when the book itself has no non-RTL
+      // primary language, preventing an RTL UI locale from inverting LTR books.
+      const primaryLang = bookData.book?.primaryLanguage || '';
+      const primaryDir = primaryLang ? getDirFromLanguage(primaryLang) : 'auto';
+      const uiRtl = !primaryLang || primaryDir === 'rtl' ? getDirFromUILanguage() === 'rtl' : false;
+      const documentRtl = writingDir?.rtl || uiRtl || false;
       const newRtl = getPageProgressionRTL(viewSettings.writingMode, bookDoc.dir, documentRtl);
       if (viewSettings.vertical !== newVertical || viewSettings.rtl !== newRtl) {
         viewSettings.vertical = newVertical;

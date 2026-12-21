@@ -61,6 +61,17 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(cleanup);
+it('explains that installing Pocket needs a recording and guides users to add one', async () => {
+  state.installed = true;
+  render(<VoiceStudio onBack={() => {}} />);
+  expect(
+    await screen.findByText(/Pocket TTS is installed\. It does not include preset voices/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Add your voice' }));
+  expect(document.activeElement).toBe(screen.getByLabelText('Voice name'));
+  expect(state.command).not.toHaveBeenCalled();
+  expect(state.synth).not.toHaveBeenCalled();
+});
 it('does not offer narration selection before a model and generated profile are ready', async () => {
   render(<VoiceStudio onBack={() => {}} />);
   await screen.findByText('My recording');

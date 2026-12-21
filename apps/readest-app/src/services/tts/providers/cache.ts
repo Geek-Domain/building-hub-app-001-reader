@@ -105,10 +105,12 @@ export class CachingProvider implements SpeechProvider {
   readonly prefetch?: SpeechProvider['prefetch'];
   readonly groupVoices?: SpeechProvider['groupVoices'];
   readonly compareVoices?: SpeechProvider['compareVoices'];
+  readonly serialDownload?: boolean;
 
   constructor(inner: SpeechProvider, store: TTSCacheStore) {
     this.#inner = inner;
     this.#store = store;
+    this.serialDownload = inner.serialDownload;
     if (inner.prefetch) this.prefetch = this.#prefetch.bind(this);
     if (inner.groupVoices) this.groupVoices = inner.groupVoices.bind(inner);
     if (inner.compareVoices) this.compareVoices = inner.compareVoices.bind(inner);

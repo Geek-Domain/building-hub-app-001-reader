@@ -54,13 +54,26 @@ const rtForBaseRun = (child: Node): Element | null => {
  *
  * Nodes with no ruby involvement are never muted.
  */
+const findRubyAncestors = (el: Element) => {
+  let rt: Element | null = null;
+  let ruby: Element | null = null;
+  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+    const tag = cur.tagName.toLowerCase();
+    if (tag === 'rp' || tag === 'rtc') {
+      return { rpOrRtc: true, rt: null, ruby: null };
+    }
+    if (!rt && tag === 'rt') rt = cur;
+    if (!ruby && tag === 'ruby') ruby = cur;
+  }
+  return { rpOrRtc: false, rt, ruby };
+};
+
 export const isMutedRubyNode = (node: Node): boolean => {
   const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-  if (!el?.closest) return false;
-  if (el.closest('rp, rtc')) return true;
-  const rt = el.closest('rt');
+  if (!el) return false;
+  const { rpOrRtc, rt, ruby } = findRubyAncestors(el);
+  if (rpOrRtc) return true;
   if (rt) return !isSpokenReading(rt);
-  const ruby = el.closest('ruby');
   if (!ruby || node === ruby) return false;
   // Climb to the direct child of <ruby> holding this node — the base run whose
   // reading decides whether it is spoken.

@@ -39,19 +39,34 @@ class PocketSynthesis(private val models:PocketModelFiles):AutoCloseable {
         numThreads=minOf(4,Runtime.getRuntime().availableProcessors()),debug=false,provider="cpu"),maxNumSentences=1)).also{engine=it}
     }
     if(cancelled())throw CancellationException()
-    var first=0L;var count=0L;var tooLong=false
+    val callback = SpeechAudioCallback(began, tts.sampleRate(), cancelled)
     val result=tts.generateWithConfigAndCallback(text,GenerationConfig(referenceAudio=pcm.samples,
-      referenceSampleRate=pcm.sampleRate,numSteps=5,extra=mapOf("temperature" to "0.7","chunk_size" to "15"))){samples->
-      if(first==0L && samples.isNotEmpty())first=(System.nanoTime()-began)/1_000_000
-      count+=samples.size
-      if(count>tts.sampleRate()*120L)tooLong=true
-      if(cancelled()||tooLong)0 else 1
-    }
+      referenceSampleRate=pcm.sampleRate,numSteps=5,extra=mapOf("temperature" to "0.7","chunk_size" to "15")), callback)
     if(cancelled())throw CancellationException()
-    check(!tooLong){ "OUTPUT_TOO_LONG" }
+    check(!callback.tooLong){ "OUTPUT_TOO_LONG" }
     check(result.samples.isNotEmpty()){ "NO_GENERATED_AUDIO" }
     return PersonalVoiceAudio(PersonalVoiceWav.encode(result.samples,result.sampleRate),
-      (System.nanoTime()-began)/1_000_000,first,result.samples.size*1000L/result.sampleRate)
+      (System.nanoTime()-began)/1_000_000,callback.firstAudioMs,result.samples.size*1000L/result.sampleRate)
   }
   @Synchronized override fun close(){decodedCache.clear();engine?.release();engine=null}
+}
+
+// Sherpa JNI looks up invoke([F)Ljava/lang/Integer; by name. A JVM lambda may
+// expose only invoke(Object). Keep this concrete override in release builds.
+internal class SpeechAudioCallback(
+  private val began: Long,
+  sampleRate: Int,
+  private val cancelled: () -> Boolean,
+) : (FloatArray) -> Int {
+  private val limit = sampleRate * 120L
+  private var count = 0L
+  var firstAudioMs = 0L
+    private set
+  val tooLong get() = count > limit
+
+  override fun invoke(samples: FloatArray): Int {
+    if (count == 0L && samples.isNotEmpty()) firstAudioMs = (System.nanoTime() - began) / 1_000_000
+    count += samples.size
+    return if (cancelled() || tooLong) 0 else 1
+  }
 }

@@ -732,12 +732,39 @@ describe('BookTTSCacheStore', () => {
     expect(packState.files.size).toBe(0);
     expect(deleteFile).toHaveBeenCalledWith('tts-cache/hash123/downloads.json', 'Cache');
   });
+
+  test('never syncs packs remotely when Building Hub is active', async () => {
+    bookData.pullBookData.mockClear();
+    bookData.pushBookData.mockClear();
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    try {
+      bookData.getBookDataDestinations.mockResolvedValue(bookData.destinations);
+      const store = new BookTTSCacheStore(appService, () => 'hash123', 1024 * 1024);
+      await store.beginDownloadSections([0]);
+      await store.registerSectionMarks(0, ['0:a']);
+      await store.put('k1', entry());
+      await store.recordMarkKey(0, 0, 'k1');
+      await store.compact();
+      await store.completeDownloadSections([0]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(bookData.pullBookData).not.toHaveBeenCalled();
+      expect(bookData.pushBookData).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('getTTSCacheConfig', () => {
-  test('defaults to enabled, 200 MB budget', () => {
+  test('defaults to enabled, 200 MB budget (and 2048 MB in Building Hub)', () => {
     localStorage.removeItem('readest-tts-cache');
     expect(getTTSCacheConfig()).toEqual({ enabled: true, budgetMB: 200 });
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    try {
+      expect(getTTSCacheConfig()).toEqual({ enabled: true, budgetMB: 2048 });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test('reads overrides from localStorage and ignores the old sync switch', () => {

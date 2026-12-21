@@ -98,6 +98,10 @@ export class TTSDownloader {
         skipped.push(sectionIndex);
         continue;
       }
+      if (sentences.length === 0) {
+        completed.push(sectionIndex);
+        continue;
+      }
 
       // The total shows at once; preparing the section can take a while.
       onProgress?.({ sectionIndex, total: sentences.length, done: 0, synthesized: 0 });

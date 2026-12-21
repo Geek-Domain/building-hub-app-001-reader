@@ -7,6 +7,20 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 
 class PersonalVoiceCoreTest {
+  @Test fun sherpaCallbackHasExactJniSignatureAndStopsAtLimitOrCancellation() {
+    var cancelled = false
+    val callback = SpeechAudioCallback(System.nanoTime(), 1) { cancelled }
+    val method = callback.javaClass.getMethod("invoke", FloatArray::class.java)
+    assertEquals(Int::class.javaObjectType, method.returnType)
+    assertEquals(1, method.invoke(callback, FloatArray(120)))
+    assertEquals(0, method.invoke(callback, FloatArray(1)))
+    assertTrue(callback.tooLong)
+    cancelled = true
+    val stopped = SpeechAudioCallback(System.nanoTime(), 24000) { cancelled }
+    assertEquals(0, method.invoke(stopped, FloatArray(1)))
+    assertFalse(stopped.tooLong)
+  }
+
   private fun wav(seconds: Int = 10): ByteArray {
     val rate=24000;val count=rate*seconds
     return ByteBuffer.allocate(44+count*2).order(ByteOrder.LITTLE_ENDIAN).apply {
@@ -49,7 +63,7 @@ class PersonalVoiceCoreTest {
       val store=PocketModelFiles(root)
       assertFalse(store.installed())
       assertThrows(IllegalStateException::class.java){store.verify()}
-      assertThrows(IllegalArgumentException::class.java){store.install(wav().inputStream()){false}}
+      assertThrows(IllegalArgumentException::class.java){store.install(wav().inputStream(),cancelled={false})}
       assertFalse(store.installed())
     } finally{root.deleteRecursively()}
   }
@@ -60,12 +74,12 @@ class PersonalVoiceCoreTest {
     val root=Files.createTempDirectory("model-repair-test").toFile()
     try {
       val models=PocketModelFiles(root)
-      java.io.File(archive!!).inputStream().use{models.install(it){false}}
+      java.io.File(archive!!).inputStream().use{models.install(it,cancelled={false})}
       java.io.File(models.directory,"vocab.json").writeText("broken")
       assertFalse(models.installed())
-      assertThrows(IllegalArgumentException::class.java){models.install(wav().inputStream()){false}}
+      assertThrows(IllegalArgumentException::class.java){models.install(wav().inputStream(),cancelled={false})}
       assertEquals("broken",java.io.File(models.directory,"vocab.json").readText())
-      java.io.File(archive).inputStream().use{models.install(it){false}}
+      java.io.File(archive).inputStream().use{models.install(it,cancelled={false})}
       assertTrue(models.installed());models.verify()
     } finally {root.deleteRecursively()}
   }
@@ -75,7 +89,7 @@ class PersonalVoiceCoreTest {
     val root=Files.createTempDirectory("native-pocket-test").toFile()
     try {
       val models=PocketModelFiles(root)
-      java.io.File(archive!!).inputStream().use{models.install(it){false}}
+      java.io.File(archive!!).inputStream().use{models.install(it,cancelled={false})}
       assertTrue(models.installed());models.verify()
       val engine=PocketSynthesis(models)
       try {

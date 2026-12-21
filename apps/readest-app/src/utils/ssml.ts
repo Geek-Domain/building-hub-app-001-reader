@@ -4,10 +4,34 @@ import { code6392to6391, inferLangFromScript, isSameLang, isValidLang } from './
 const cleanTextContent = (text: string) =>
   text.replace(/\r\n/g, '  ').replace(/\r/g, ' ').replace(/\n/g, ' ').trimStart();
 
+const escapeXMLText = (text: string) =>
+  text
+    .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+const sanitizeSSMLBody = (text: string) => {
+  const withoutLeadingBreak = text.replace(/^<break\b[^>]*>/i, '');
+  const parts: string[] = [];
+  let lastIndex = 0;
+  for (const match of withoutLeadingBreak.matchAll(/<break\b[^>]*>/gi)) {
+    const idx = match.index ?? 0;
+    if (idx > lastIndex) {
+      parts.push(escapeXMLText(withoutLeadingBreak.slice(lastIndex, idx)));
+    }
+    parts.push(match[0]);
+    lastIndex = idx + match[0].length;
+  }
+  if (lastIndex < withoutLeadingBreak.length) {
+    parts.push(escapeXMLText(withoutLeadingBreak.slice(lastIndex)));
+  }
+  return parts.join('');
+};
+
 export const genSSML = (lang: string, text: string, voice: string, rate: number) => {
-  const cleanedText = text.replace(/^<break\b[^>]*>/i, '');
+  const cleanedText = sanitizeSSMLBody(text);
   return `
-    <speak version="1.0" xml:lang="${lang}">
+    <speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}">
       <voice name="${voice}">
         <prosody rate="${rate}" >
             ${cleanedText}

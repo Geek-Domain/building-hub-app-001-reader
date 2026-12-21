@@ -5,7 +5,7 @@ const probe = vi.hoisted(() =>
 );
 vi.mock('@/libs/edgeTTS', () => ({
   EdgeSpeechTTS: class {
-    static voices = [{ id: 'online', name: 'Online', lang: 'en' }];
+    static voices = [{ id: 'en-US-AriaNeural', name: 'Aria', lang: 'en-US' }];
     create = probe;
     createAudioData = probe;
   },
@@ -15,16 +15,17 @@ afterEach(() => {
   vi.unstubAllEnvs();
   probe.mockClear();
 });
-it('does not probe, catalogue or synthesize online Edge voices in the offline fork', async () => {
+it('allows free direct Edge Neural TTS over wss in Building Hub', async () => {
   vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
   const provider = new EdgeSpeechProvider();
-  expect(await provider.init()).toBe(false);
-  expect(await provider.getAllVoices()).toEqual([]);
-  await expect(
-    provider.synthesize(
-      { lang: 'en', text: 'Private book.', voice: 'online', pitch: 1 },
-      new AbortController().signal,
-    ),
-  ).rejects.toThrow('ONLINE_VOICE_DISABLED');
-  expect(probe).not.toHaveBeenCalled();
+  expect(await provider.init('wss')).toBe(true);
+  expect(await provider.getAllVoices()).toEqual([
+    { id: 'en-US-AriaNeural', name: 'Aria', lang: 'en-US' },
+  ]);
+  const res = await provider.synthesize(
+    { lang: 'en', text: 'Online book.', voice: 'en-US-AriaNeural', pitch: 1 },
+    new AbortController().signal,
+  );
+  expect(res.audio.byteLength).toBe(1);
+  expect(probe).toHaveBeenCalled();
 });

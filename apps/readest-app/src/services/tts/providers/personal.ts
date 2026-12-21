@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { isBuildingHub } from '@/services/buildingHub';
 import { isTauriAppPlatform } from '@/services/environment';
 import type { TTSVoice, TTSVoicesGroup } from '../types';
+import { LocalSpeechScheduler } from './localSpeechScheduler';
 import { createVoiceRequestId } from './requestId';
 import {
   SpeechSynthesisFatalError,
@@ -11,9 +12,6 @@ import {
   type SpeechSynthesisResult,
   type TTSLane,
 } from './types';
-
-const MAX_PREFETCH_ENTRIES = 6;
-const PREFETCH_BATCH_LIMIT = 4;
 
 export interface PersonalProfile {
   id: string;
@@ -76,31 +74,16 @@ export class PersonalSpeechProvider implements SpeechProvider {
   readonly id = 'personal-tts';
   readonly label = 'Personal voices (offline)';
   readonly cacheable = false;
-  readonly #cache = new Map<string, Promise<SpeechSynthesisResult>>();
-  #prefetchTail: Promise<void> = Promise.resolve();
-
-  #cacheKey(req: Pick<SpeechSynthesisRequest, 'voice' | 'lang' | 'text'>): string {
-    return `${req.voice}\0${req.lang}\0${req.text}`;
-  }
-
-  #copyResult(result: SpeechSynthesisResult): SpeechSynthesisResult {
-    return {
-      audio: result.audio.slice(0),
-      boundaries: result.boundaries.map((b) => ({ ...b })),
-    };
-  }
-
-  #rememberPrefetch(key: string, promise: Promise<SpeechSynthesisResult>): void {
-    if (this.#cache.has(key)) this.#cache.delete(key);
-    while (this.#cache.size >= MAX_PREFETCH_ENTRIES) {
-      const oldest = this.#cache.keys().next().value;
-      if (oldest === undefined) break;
-      this.#cache.delete(oldest);
-    }
-    this.#cache.set(key, promise);
-  }
+  readonly #scheduler = new LocalSpeechScheduler({
+    invoke: (req, signal) => this.#invokeSynthesize(req, signal),
+    validate: (req) =>
+      isPersonalVoiceId(req.voice) && req.lang.toLowerCase().split('-')[0] === 'en',
+    maxForeground: 3,
+    maxBackground: 2,
+  });
 
   async init(): Promise<boolean> {
+    this.#scheduler.init();
     const status = await getPersonalVoiceStatus();
     return status.supported && status.installed;
   }
@@ -116,7 +99,7 @@ export class PersonalSpeechProvider implements SpeechProvider {
     return [{ id: this.id, name: this.label, voices }];
   }
   async shutdown(): Promise<void> {
-    this.#cache.clear();
+    this.#scheduler.shutdown();
     if (isBuildingHub() && isTauriAppPlatform())
       await personalVoiceCommand({ action: 'release' }).catch(() => {});
   }
@@ -162,54 +145,18 @@ export class PersonalSpeechProvider implements SpeechProvider {
     signal: AbortSignal,
     options?: PrefetchOptions,
   ): void {
-    if (lane !== 'listen' || signal.aborted) return;
-    let queued = 0;
-    for (const req of reqs) {
-      if (queued >= PREFETCH_BATCH_LIMIT || signal.aborted) break;
-      if (!req.text.trim() || !isPersonalVoiceId(req.voice)) continue;
-      if (req.lang.toLowerCase().split('-')[0] !== 'en') continue;
-      const key = this.#cacheKey(req);
-      if (this.#cache.has(key)) continue;
-      queued++;
-      const promise = this.#prefetchTail
-        .catch(() => {})
-        .then(async () => {
-          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-          const res = await this.#invokeSynthesize(req, signal);
-          options?.onDelivered?.(req, this.#copyResult(res));
-          return res;
-        })
-        .catch((err) => {
-          if (this.#cache.get(key) === promise) this.#cache.delete(key);
-          throw err;
-        });
-      this.#prefetchTail = promise.then(
-        () => undefined,
-        () => undefined,
-      );
-      this.#rememberPrefetch(key, promise);
-      void promise.catch(() => {});
-    }
+    this.#scheduler.prefetch(reqs, lane, signal, options);
   }
 
-  async synthesize(
+  fulfill(req: SpeechSynthesisRequest): void {
+    this.#scheduler.fulfill(req);
+  }
+
+  synthesize(
     req: SpeechSynthesisRequest,
     signal: AbortSignal,
+    options?: PrefetchOptions,
   ): Promise<SpeechSynthesisResult> {
-    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    const key = this.#cacheKey(req);
-    const cached = this.#cache.get(key);
-    if (cached) {
-      try {
-        const result = await cached;
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        this.#cache.delete(key);
-        return this.#copyResult(result);
-      } catch {
-        this.#cache.delete(key);
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      }
-    }
-    return this.#invokeSynthesize(req, signal);
+    return this.#scheduler.synthesize(req, signal, options);
   }
 }

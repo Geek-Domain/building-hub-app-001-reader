@@ -672,14 +672,16 @@ describe('TTSPlayerSheet', () => {
     expect(routerPush).not.toHaveBeenCalled();
   });
 
-  test('Building Hub opens offline chapters without a Premium badge when signed out', () => {
+  test('Building Hub enables local offline chapter pre-rendering without Premium badge or auth', () => {
     vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
     try {
       mockAuth.user = null;
       mockQuota.userProfilePlan = undefined;
       render(<TTSPlayerSheet {...makeProps({ downloads: makeDownloads() })} />);
       expect(screen.queryByText('Premium')).toBeNull();
-      fireEvent.click(screen.getByLabelText('Offline Audio'));
+      const row = screen.getByLabelText('Offline Audio');
+      expect(screen.getByText('1 of 1 downloaded')).toBeTruthy();
+      fireEvent.click(row);
       expect(screen.getByText('chapters-view')).toBeTruthy();
       expect(routerPush).not.toHaveBeenCalled();
     } finally {

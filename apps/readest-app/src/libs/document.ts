@@ -762,11 +762,13 @@ export const getPageProgressionRTL = (
 ) =>
   writingMode.includes('rl')
     ? true
-    : bookDir === 'rtl'
-      ? true
-      : bookDir === 'ltr'
-        ? false
-        : documentRtl;
+    : writingMode === 'horizontal-tb'
+      ? false
+      : bookDir === 'rtl'
+        ? true
+        : bookDir === 'ltr'
+          ? false
+          : documentRtl;
 
 export const getFileExtFromMimeType = (mimeType?: string): string => {
   if (!mimeType) return '';

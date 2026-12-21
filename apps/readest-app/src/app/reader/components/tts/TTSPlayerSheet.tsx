@@ -181,7 +181,8 @@ const TTSPlayerSheet = ({
   // a Premium badge that routes to the upgrade page instead of the per-chapter
   // download controls. Mirrors the cloud-sync paywall in IntegrationsPanel.
   const { userProfilePlan, customizationPurchased } = useQuotaStats();
-  const isDownloadPremium = isTTSCacheAllowed(userProfilePlan ?? 'free', customizationPurchased);
+  const isDownloadPremium =
+    isBuildingHub() || isTTSCacheAllowed(userProfilePlan ?? 'free', customizationPurchased);
   // Only badge users who can't use it yet: signed out (known at once), or a
   // resolved plan without the feature. Suppress it while a signed-in user's
   // plan is still loading so it never flashes at an entitled user.
@@ -200,9 +201,9 @@ const TTSPlayerSheet = ({
   // Previews read the page being read aloud, else a sample in the voice's
   // language; one stops reading first, and picking a voice then resumes it.
   const voicePreview = useVoicePreview((voice) => {
-    const pageText = getPagePreviewText(getBookProgress(bookKey)?.range, ttsLang);
-    if (pageText) return { text: pageText, lang: ttsLang };
     const lang = voice.lang === MULTILINGUAL_LANG ? ttsLang : voice.lang;
+    const pageText = getPagePreviewText(getBookProgress(bookKey)?.range, lang);
+    if (pageText) return { text: pageText, lang };
     return { text: getSampleText(lang), lang };
   });
   const timerLabel = useCountdownLabel(timeoutTimestamp);
@@ -366,6 +367,7 @@ const TTSPlayerSheet = ({
   };
 
   const handleOpenDownloads = () => {
+    if (!downloads.supported) return;
     if (isDownloadPremium) setView('chapters');
     else handleUpgrade();
   };

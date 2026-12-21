@@ -14,6 +14,12 @@ import {
   type KokoroVoiceStatus,
   type VoiceInstallProgress,
 } from '@/services/tts/providers/kokoro';
+import {
+  getSupertonicVoiceStatus,
+  installSupertonicModel,
+  SUPERTONIC_VOICES,
+  type SupertonicVoiceStatus,
+} from '@/services/tts/providers/supertonic';
 import { createVoiceRequestId } from '@/services/tts/providers/requestId';
 import { CUSTOM_TTS_PROVIDER_ID } from '@/services/tts/providers/openaiCompatible';
 import { TTSUtils } from '@/services/tts/TTSUtils';
@@ -72,11 +78,17 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [kokoro, setKokoro] = useState<KokoroVoiceStatus | null>(null);
   const [kokoroVoiceId, setKokoroVoiceId] = useState<string>(KOKORO_VOICES[0]!.id);
   const [kokoroSelected, setKokoroSelected] = useState<string | null>(null);
-  const [installingTarget, setInstallingTarget] = useState<'pocket' | 'kokoro' | null>(null);
+  const [supertonic, setSupertonic] = useState<SupertonicVoiceStatus | null>(null);
+  const [supertonicVoiceId, setSupertonicVoiceId] = useState<string>(SUPERTONIC_VOICES[0]!.id);
+  const [supertonicSelected, setSupertonicSelected] = useState<string | null>(null);
+  const [installingTarget, setInstallingTarget] = useState<
+    'pocket' | 'kokoro' | 'supertonic' | null
+  >(null);
   const [installProgress, setInstallProgress] = useState<VoiceInstallProgress | null>(null);
   const [generated, setGenerated] = useState<{ id: string; audio: Blob } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const nativeRecording = useRef(false);
+  const voiceNameInput = useRef<HTMLInputElement | null>(null);
   const nativeJob = useRef<string | null>(null);
   const nativeAbort = useRef<AbortController | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -97,6 +109,9 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     });
     void getKokoroVoiceStatus().then((status) => {
       if (active.current) setKokoro(status);
+    });
+    void getSupertonicVoiceStatus().then((status) => {
+      if (active.current) setSupertonic(status);
     });
     listPersonalVoices()
       .then((result) => {
@@ -325,7 +340,7 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     }
   };
   const runModelInstall = async (
-    target: 'pocket' | 'kokoro',
+    target: 'pocket' | 'kokoro' | 'supertonic',
     task: (requestId: string) => Promise<void>,
     refresh: () => Promise<void>,
     failureText: string,
@@ -381,6 +396,20 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     if (!kokoro?.installed) return;
     TTSUtils.setDefaultVoice(CUSTOM_TTS_PROVIDER_ID, 'en', voiceId);
     setKokoroSelected(voiceId);
+  };
+  const installSupertonic = () =>
+    runModelInstall(
+      'supertonic',
+      (requestId) => installSupertonicModel(requestId),
+      async () => setSupertonic(await getSupertonicVoiceStatus()),
+      _(
+        'Supertonic fast voice pack installation failed or was cancelled. Check storage and your connection, then try again.',
+      ),
+    );
+  const selectSupertonicVoice = (voiceId: string) => {
+    if (!supertonic?.installed) return;
+    TTSUtils.setDefaultVoice(CUSTOM_TTS_PROVIDER_ID, 'en', voiceId);
+    setSupertonicSelected(voiceId);
   };
   const prepareNarration = async (voice: PersonalVoice) => {
     setBusy(true);
@@ -484,7 +513,7 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <p>
           {native?.installed
             ? _(
-                'The offline English voice model is installed. Generate a preview and listen before using your voice for narration.',
+                'Pocket TTS is installed. It does not include preset voices. Record or import audio below, prepare and save an excerpt, then generate a narration preview. Your voice appears in Personal voices (offline) after the preview succeeds.',
               )
             : native?.supported
               ? _(
@@ -494,6 +523,16 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                   'Offline personal narration requires the Android ARM64 build on Android 8 or newer. Recording preparation is available here.',
                 )}
         </p>
+        {native?.installed && (
+          <button
+            type='button'
+            className='btn btn-contrast'
+            disabled={busy || recording}
+            onClick={() => voiceNameInput.current?.focus()}
+          >
+            {_('Add your voice')}
+          </button>
+        )}
         {native?.supported && (
           <button
             type='button'
@@ -516,6 +555,69 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </p>
         )}
       </div>
+      {supertonic?.supported && (
+        <div role='status' className='eink-bordered bg-base-200 space-y-3 rounded-lg p-4'>
+          <p>
+            {supertonic.installed
+              ? _(
+                  'Supertonic fast offline English voices (10 voices) are installed on this device for seamless live reading.',
+                )
+              : _(
+                  'Install the free Supertonic fast offline voice pack (10 voices) for seamless live sentence-to-sentence reading on phone CPU.',
+                )}
+          </p>
+          <button
+            type='button'
+            className='btn btn-contrast'
+            disabled={busy || recording}
+            onClick={() => void installSupertonic()}
+          >
+            {installingTarget === 'supertonic'
+              ? formatInstallLabel(installProgress, 81)
+              : supertonic.installed
+                ? _('Verify or repair Supertonic voices')
+                : _('Install Supertonic Fast Voices (81 MB)')}
+          </button>
+          {supertonic.installed && (
+            <div className='space-y-2 pt-1'>
+              <label className='block space-y-1'>
+                <span>{_('Choose a Supertonic narrator')}</span>
+                <select
+                  className='select eink-bordered w-full'
+                  aria-label={_('Choose a Supertonic narrator')}
+                  disabled={busy || recording}
+                  value={supertonicVoiceId}
+                  onChange={(e) => {
+                    setSupertonicVoiceId(e.target.value);
+                    setSupertonicSelected(null);
+                  }}
+                >
+                  {SUPERTONIC_VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {`${v.name} (${v.lang})`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type='button'
+                className='btn eink-bordered'
+                disabled={busy || recording}
+                onClick={() => selectSupertonicVoice(supertonicVoiceId)}
+              >
+                {supertonicSelected === supertonicVoiceId
+                  ? _('Selected Supertonic voice for English narration')
+                  : _('Use Supertonic voice for English narration')}
+              </button>
+            </div>
+          )}
+          <p>
+            {_(
+              'Supertonic INT8 (MIT). Runs ~5-10x faster than Kokoro on phone CPU with zero skipped names.',
+            )}
+          </p>
+        </div>
+      )}
       {kokoro?.supported && (
         <div role='status' className='eink-bordered bg-base-200 space-y-3 rounded-lg p-4'>
           <p>
@@ -580,6 +682,7 @@ const VoiceStudio: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <input
             className='input eink-bordered w-full'
             aria-label={_('Voice name')}
+            ref={voiceNameInput}
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}

@@ -31,13 +31,14 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     onRequestHidePanel: () => setShowPlayerSheet(false),
   });
 
+  const activeSectionIndex = tts.ttsSectionIndex;
   const downloads = useTTSDownloads(
     bookKey,
     tts.getController,
     showPlayerSheet,
     tts.ttsClientsInited,
+    activeSectionIndex,
   );
-  const activeSectionIndex = tts.ttsSectionIndex;
 
   const viewSettings = getViewSettings(bookKey);
   const isEink = viewSettings?.isEink ?? false;

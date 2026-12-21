@@ -10,6 +10,7 @@ import { proofreadTransformer } from './proofread';
 import { warichuTransformer } from './warichu';
 import { nbspTransformer } from './nbsp';
 import { epubSwitchTransformer } from './epubSwitch';
+import { emDashTransformer } from './emDash';
 
 export const availableTransformers: Transformer[] = [
   epubSwitchTransformer,
@@ -19,6 +20,7 @@ export const availableTransformers: Transformer[] = [
   styleTransformer,
   whitespaceTransformer,
   sanitizerTransformer,
+  emDashTransformer,
   simpleccTransformer,
   nbspTransformer,
   proofreadTransformer,

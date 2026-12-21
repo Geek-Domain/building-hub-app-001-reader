@@ -71,6 +71,18 @@ const withItems = (items: TTSDownloadItem[]) => ({
 });
 
 describe('TTSChaptersView', () => {
+  test('explains unsupported downloads without claiming the voice works offline', () => {
+    const downloads = makeDownloads({ supported: false });
+    render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);
+    expect(screen.getByRole('status').textContent).toContain(
+      'Chapter audio downloads are unavailable',
+    );
+    expect(screen.getByRole('status').textContent).not.toContain('offline');
+    expect(screen.queryByText('Download all')).toBeNull();
+    expect(screen.queryAllByLabelText(/^Download chapter:/)).toHaveLength(0);
+    expect(downloads.downloadAll).not.toHaveBeenCalled();
+    expect(downloads.downloadChapter).not.toHaveBeenCalled();
+  });
   afterEach(() => {
     cleanup();
     Element.prototype.scrollIntoView = originalScrollIntoView;

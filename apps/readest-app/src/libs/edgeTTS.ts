@@ -467,7 +467,10 @@ export class EdgeSpeechTTS {
     return response;
   }
 
-  async #fetchEdgeSpeechWs({ lang, text, voice, rate }: EdgeTTSPayload): Promise<EdgeSpeechAudio> {
+  async #fetchEdgeSpeechWs(
+    { lang, text, voice, rate }: EdgeTTSPayload,
+    signal?: AbortSignal,
+  ): Promise<EdgeSpeechAudio> {
     const connectId = randomMd5();
     const params = new URLSearchParams({
       ConnectionId: connectId,
@@ -554,13 +557,20 @@ export class EdgeSpeechTTS {
       // promise pending forever, wedging the whole speak pipeline (and the
       // static inflight map poisoned that sentence until app restart).
       return new Promise(async (resolve, reject) => {
+        if (signal?.aborted) {
+          return reject(new DOMException('Aborted', 'AbortError'));
+        }
         let ws: TauriWebSocketConnection | null = null;
         let settled = false;
         let unlisten: (() => void) | null = null;
         let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
+        const onAbort = () => {
+          settle(() => reject(new DOMException('Aborted', 'AbortError')));
+        };
         const cleanup = () => {
           if (inactivityTimer !== null) clearTimeout(inactivityTimer);
           inactivityTimer = null;
+          signal?.removeEventListener('abort', onAbort);
           unlisten?.();
           unlisten = null;
           void ws?.disconnect().catch(() => {});
@@ -581,9 +591,16 @@ export class EdgeSpeechTTS {
             settle(() => reject(new Error('WebSocket timed out waiting for audio.')));
           }, WS_INACTIVITY_TIMEOUT_MS);
         };
+        signal?.addEventListener('abort', onAbort, { once: true });
+        armInactivityTimer();
         try {
           const TauriWebSocket = (await import('@tauri-apps/plugin-websocket')).default;
-          ws = await TauriWebSocket.connect(url, { headers: baseHeaders });
+          const connected = await TauriWebSocket.connect(url, { headers: baseHeaders });
+          if (settled) {
+            void connected.disconnect().catch(() => {});
+            return;
+          }
+          ws = connected;
           let audioData = new ArrayBuffer(0);
           const boundaries: TTSWordBoundary[] = [];
           unlisten = ws.addListener((msg) => {
@@ -607,7 +624,10 @@ export class EdgeSpeechTTS {
             } else if (msg.type === 'Binary') {
               let buffer: ArrayBufferLike;
               if (msg.data instanceof Uint8Array) {
-                buffer = msg.data.buffer;
+                buffer = msg.data.buffer.slice(
+                  msg.data.byteOffset,
+                  msg.data.byteOffset + msg.data.byteLength,
+                );
               } else {
                 buffer = new Uint8Array(msg.data).buffer;
               }
@@ -861,7 +881,7 @@ export class EdgeSpeechTTS {
     }
   }
 
-  async #fetchEdgeSpeech(payload: EdgeTTSPayload): Promise<EdgeSpeechAudio> {
+  async #fetchEdgeSpeech(payload: EdgeTTSPayload, signal?: AbortSignal): Promise<EdgeSpeechAudio> {
     if (this.protocol === 'https') {
       // The HTTPS proxy streams the audio body and carries word boundaries in
       // the WORD_BOUNDARIES_HEADER response header (see /api/tts/edge route).
@@ -871,46 +891,72 @@ export class EdgeSpeechTTS {
         boundaries: parseWordBoundariesHeader(response.headers.get(WORD_BOUNDARIES_HEADER)),
       };
     } else {
-      return this.#fetchEdgeSpeechWs(payload);
+      return this.#fetchEdgeSpeechWs(payload, signal);
     }
   }
 
-  async create(payload: EdgeTTSPayload): Promise<Response> {
-    return (await this.#fetchEdgeSpeech(payload)).response;
+  async create(payload: EdgeTTSPayload, signal?: AbortSignal): Promise<Response> {
+    return (await this.#fetchEdgeSpeech(payload, signal)).response;
   }
 
   // Server-side helper for the /api/tts/edge route: returns the audio Response
   // together with the captured word boundaries so the route can forward them.
-  async createWithBoundaries(payload: EdgeTTSPayload): Promise<EdgeSpeechAudio> {
-    return this.#fetchEdgeSpeech(payload);
+  async createWithBoundaries(
+    payload: EdgeTTSPayload,
+    signal?: AbortSignal,
+  ): Promise<EdgeSpeechAudio> {
+    return this.#fetchEdgeSpeech(payload, signal);
   }
 
   // Fetch (or reuse) the audio blob + boundaries for a payload, deduplicating
   // both stored results (LRU) and in-flight requests (inflight map).
   async #fetchAndCache(
     payload: EdgeTTSPayload,
+    signal?: AbortSignal,
   ): Promise<{ blob: Blob; boundaries: TTSWordBoundary[] }> {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
     const cacheKey = hashTTSPayload(payload);
     const cachedBlob = EdgeSpeechTTS.audioCache.get(cacheKey);
     if (cachedBlob) {
       return { blob: cachedBlob, boundaries: EdgeSpeechTTS.boundariesCache.get(cacheKey) ?? [] };
     }
-    const pending = EdgeSpeechTTS.inflight.get(cacheKey);
-    if (pending) return pending;
-    const promise = (async () => {
-      const { response, boundaries } = await this.#fetchEdgeSpeech(payload);
-      const arrayBuffer = await response.arrayBuffer();
-      const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
-      EdgeSpeechTTS.audioCache.set(cacheKey, blob);
-      EdgeSpeechTTS.boundariesCache.set(cacheKey, boundaries);
-      return { blob, boundaries };
-    })();
-    EdgeSpeechTTS.inflight.set(cacheKey, promise);
-    try {
-      return await promise;
-    } finally {
-      EdgeSpeechTTS.inflight.delete(cacheKey);
+    let promise = EdgeSpeechTTS.inflight.get(cacheKey);
+    if (!promise) {
+      promise = (async () => {
+        const { response, boundaries } = await this.#fetchEdgeSpeech(payload, signal);
+        const arrayBuffer = await response.arrayBuffer();
+        const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
+        EdgeSpeechTTS.audioCache.set(cacheKey, blob);
+        EdgeSpeechTTS.boundariesCache.set(cacheKey, boundaries);
+        return { blob, boundaries };
+      })();
+      EdgeSpeechTTS.inflight.set(cacheKey, promise);
+      const clearInflight = () => {
+        if (EdgeSpeechTTS.inflight.get(cacheKey) === promise) {
+          EdgeSpeechTTS.inflight.delete(cacheKey);
+        }
+      };
+      promise.then(clearInflight, clearInflight);
     }
+    if (!signal) {
+      return promise;
+    }
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(new DOMException('Aborted', 'AbortError'));
+      signal.addEventListener('abort', onAbort, { once: true });
+      promise.then(
+        (res) => {
+          signal.removeEventListener('abort', onAbort);
+          resolve(res);
+        },
+        (err) => {
+          signal.removeEventListener('abort', onAbort);
+          reject(err);
+        },
+      );
+    });
   }
 
   // Audio bytes for Web Audio decoding. The cache keeps a Blob and every call
@@ -919,8 +965,9 @@ export class EdgeSpeechTTS {
   // break replay from cache on Safari.
   async createAudioData(
     payload: EdgeTTSPayload,
+    signal?: AbortSignal,
   ): Promise<{ data: ArrayBuffer; boundaries: TTSWordBoundary[] }> {
-    const { blob, boundaries } = await this.#fetchAndCache(payload);
+    const { blob, boundaries } = await this.#fetchAndCache(payload, signal);
     return { data: await blob.arrayBuffer(), boundaries };
   }
 }

@@ -65,6 +65,48 @@ describe('useTTSDownloads', () => {
     useTTSDownloadStore.setState({ items: {} });
   });
 
+  test('Building Hub auto-queues uncached chapters from the active section forward and respects cancelAll', async () => {
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
+    try {
+      const controller = makeController(() => new Map());
+      Object.assign(controller.view, {
+        book: { sections: [{}, {}, {}] },
+        resolveNavigation: async (href: string) => ({ index: Number(href) }),
+      });
+      mocks.getBookData.mockReturnValue({
+        bookDoc: {
+          toc: [
+            { label: 'Preface', href: '0' },
+            { label: 'Chapter 1', href: '1' },
+            { label: 'Chapter 2', href: '2' },
+          ],
+        },
+      });
+      const { result } = renderHook(() =>
+        useTTSDownloads('book-key', () => controller, false, true, 1),
+      );
+      expect(result.current.supported).toBe(true);
+      await waitFor(() => expect(mocks.queueAll).toHaveBeenCalledTimes(1));
+      expect(mocks.queueAll).toHaveBeenCalledWith(
+        'book',
+        expect.arrayContaining([
+          expect.objectContaining({ label: 'Chapter 1' }),
+          expect.objectContaining({ label: 'Chapter 2' }),
+          expect.objectContaining({ label: 'Preface' }),
+        ]),
+      );
+      expect(mocks.queueAll.mock.calls[0]![1].map((c: { label: string }) => c.label)).toEqual([
+        'Chapter 1',
+        'Chapter 2',
+        'Preface',
+      ]);
+      act(() => result.current.cancelAll());
+      expect(mocks.removeBook).toHaveBeenCalledWith('book');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('awaits asynchronous PDF chapter destinations and skips rejected links', async () => {
     const controller = makeController(() => new Map());
     Object.assign(controller.view, {

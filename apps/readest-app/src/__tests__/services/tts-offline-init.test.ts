@@ -85,17 +85,21 @@ describe('EdgeTTSClient offline cache-only init', () => {
   });
 
   test.each([
-    true,
-    false,
-  ])('keeps Building Hub Edge disabled with cache enabled=%s without asking for auth', async (enabled) => {
+    [true, true],
+    [false, false],
+  ])('offline Building Hub Edge honours cache=%s without asking for auth', async (enabled, expectedInit) => {
     vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
     cacheEnabled = enabled;
     const { controller, events } = fakeController(false);
     const client = new EdgeTTSClient(controller, fakeAppService);
 
-    await expect(client.init()).resolves.toBe(false);
-    expect(client.initialized).toBe(false);
-    expect(await client.getAllVoices()).toEqual([]);
+    await expect(client.init()).resolves.toBe(expectedInit);
+    expect(client.initialized).toBe(expectedInit);
+    expect(await client.getAllVoices()).toEqual([
+      enabled
+        ? { id: 'en-US-AriaNeural', name: 'Aria', lang: 'en-US' }
+        : { id: 'en-US-AriaNeural', name: 'Aria', lang: 'en-US', disabled: true },
+    ]);
     expect(events).not.toContain('tts-need-auth');
   });
 

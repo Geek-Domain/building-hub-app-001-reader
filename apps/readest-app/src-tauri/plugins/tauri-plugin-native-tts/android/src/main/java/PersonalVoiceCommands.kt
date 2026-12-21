@@ -34,6 +34,8 @@ class PersonalVoiceCommands(private val activity:Activity) {
   private val synthesis=PocketSynthesis(models)
   private val kokoroModels=KokoroModelFiles(root)
   private val kokoroSynthesis=KokoroSynthesis(kokoroModels)
+  private val supertonicModels=SupertonicModelFiles(root)
+  private val supertonicSynthesis=SupertonicSynthesis(supertonicModels)
   private val worker=Executors.newSingleThreadExecutor()
   private val jobs=ConcurrentHashMap<String,AtomicBoolean>()
   private val cancelledRequests=ConcurrentHashMap.newKeySet<String>()
@@ -47,7 +49,7 @@ class PersonalVoiceCommands(private val activity:Activity) {
   fun close() {
     jobs.values.forEach{it.set(true)}
     verifiedRefCache.clear()
-    worker.execute{synthesis.close();kokoroSynthesis.close()}
+    worker.execute{synthesis.close();kokoroSynthesis.close();supertonicSynthesis.close()}
     worker.shutdown()
   }
   private fun updateInstallProgress(target:String,phase:String,bytes:Long,total:Long) {
@@ -99,6 +101,12 @@ class PersonalVoiceCommands(private val activity:Activity) {
         put("modelBytes",KokoroModelPin.BYTES);put("modelId",KokoroModelPin.DIR_NAME)
       });return
     }
+    if(args.action=="supertonic_status") {
+      invoke.resolve(JSObject().apply{
+        put("supported",supported);put("installed",supported && supertonicModels.installed())
+        put("modelBytes",SupertonicModelPin.BYTES);put("modelId",SupertonicModelPin.DIR_NAME)
+      });return
+    }
     if(args.action=="install_progress") {
       invoke.resolve(JSObject().apply{
         put("active",installActive);put("target",installTarget)
@@ -117,7 +125,7 @@ class PersonalVoiceCommands(private val activity:Activity) {
           "install"->{
             try {
               if(runCatching{models.verify()}.isFailure) {
-                synthesis.close();kokoroSynthesis.close()
+                synthesis.close();kokoroSynthesis.close();supertonicSynthesis.close()
                 updateInstallProgress("pocket","downloading",0L,PocketModelPin.BYTES)
                 val download=openHttpsDownload(PocketModelPin.URL)
                 try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
@@ -134,7 +142,7 @@ class PersonalVoiceCommands(private val activity:Activity) {
           "kokoro_install"->{
             try {
               if(runCatching{kokoroModels.verify()}.isFailure) {
-                synthesis.close();kokoroSynthesis.close()
+                synthesis.close();kokoroSynthesis.close();supertonicSynthesis.close()
                 updateInstallProgress("kokoro","downloading",0L,KokoroModelPin.BYTES)
                 val download=openHttpsDownload(KokoroModelPin.URL)
                 try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
@@ -148,6 +156,23 @@ class PersonalVoiceCommands(private val activity:Activity) {
               kokoroModels.verify();invoke.resolve()
             } finally { clearInstallProgress() }
           }
+          "supertonic_install"->{
+            try {
+              if(runCatching{supertonicModels.verify()}.isFailure) {
+                synthesis.close();kokoroSynthesis.close();supertonicSynthesis.close()
+                updateInstallProgress("supertonic","downloading",0L,SupertonicModelPin.BYTES)
+                val download=openHttpsDownload(SupertonicModelPin.URL)
+                try {check(download.responseCode==200){"MODEL_DOWNLOAD_FAILED"}
+                  download.inputStream.use{
+                    supertonicModels.install(it,{cancel.get()}){phase,bytes,total->
+                      updateInstallProgress("supertonic",phase,bytes,total)
+                    }
+                  }
+                }finally{download.disconnect()}
+              }
+              supertonicModels.verify();invoke.resolve()
+            } finally { clearInstallProgress() }
+          }
           "save"->{
             require(args.reference.length<=960064){"INVALID_REFERENCE"}
             profiles.save(args.id,args.name,Base64.decode(args.reference,Base64.DEFAULT));invoke.resolve()
@@ -158,6 +183,9 @@ class PersonalVoiceCommands(private val activity:Activity) {
             profiles.delete(args.id);invoke.resolve()
           }
           "synthesize"->{
+            // Keep only one native model resident when switching voice engines.
+            kokoroSynthesis.close()
+            supertonicSynthesis.close()
             val profile=profiles.list().find{it.id==args.id && it.fingerprint==args.fingerprint}
               ?:error("PROFILE_NOT_FOUND")
             val cacheKey="${profile.id}:${profile.fingerprint}"
@@ -176,6 +204,9 @@ class PersonalVoiceCommands(private val activity:Activity) {
             })
           }
           "kokoro_synthesize"->{
+            synthesis.close()
+            supertonicSynthesis.close()
+            verifiedRefCache.clear()
             val sid=args.id.toIntOrNull()?:error("INVALID_KOKORO_SPEAKER")
             val result=kokoroSynthesis.synthesize(sid,args.text){cancel.get()}
             invoke.resolve(JSObject().apply{
@@ -183,13 +214,25 @@ class PersonalVoiceCommands(private val activity:Activity) {
               put("elapsedMs",result.elapsedMs);put("firstAudioMs",result.firstAudioMs);put("durationMs",result.durationMs)
             })
           }
+          "supertonic_synthesize"->{
+            synthesis.close()
+            kokoroSynthesis.close()
+            verifiedRefCache.clear()
+            val sid=args.id.toIntOrNull()?:error("INVALID_SUPERTONIC_SPEAKER")
+            val result=supertonicSynthesis.synthesize(sid,args.text){cancel.get()}
+            invoke.resolve(JSObject().apply{
+              put("audio",Base64.encodeToString(result.wav,Base64.NO_WRAP))
+              put("elapsedMs",result.elapsedMs);put("firstAudioMs",result.firstAudioMs);put("durationMs",result.durationMs)
+            })
+          }
           "release"->{verifiedRefCache.clear();synthesis.close();invoke.resolve()}
           "kokoro_release"->{kokoroSynthesis.close();invoke.resolve()}
+          "supertonic_release"->{supertonicSynthesis.close();invoke.resolve()}
           else->invoke.reject("UNKNOWN_VOICE_ACTION")
         }
       }catch(_:CancellationException){invoke.reject("VOICE_CANCELLED")}
       catch(_:LinkageError){invoke.reject("VOICE_RUNTIME_UNAVAILABLE")}
-      catch(_:OutOfMemoryError){synthesis.close();kokoroSynthesis.close();invoke.reject("VOICE_MEMORY_LIMIT")}
+      catch(_:OutOfMemoryError){synthesis.close();kokoroSynthesis.close();supertonicSynthesis.close();invoke.reject("VOICE_MEMORY_LIMIT")}
       catch(error:Exception){
         android.util.Log.e("PersonalVoice", "action=${args.action} failed", error)
         val detail = error.message?.replace(Regex("[\\r\\n]+"), " ")?.trim()?.take(120)

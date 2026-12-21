@@ -113,7 +113,8 @@ it('never falls back to a configured remote service when a personal voice fails'
     ),
   ).rejects.toThrow('MODEL_NOT_INSTALLED');
   expect(fetchSpy).not.toHaveBeenCalled();
-  expect(provider.cacheable).toBe(false);
+  expect(provider.cacheable).toBe(true);
+  expect(provider.serialDownload).toBe(true);
   fetchSpy.mockRestore();
 });
 

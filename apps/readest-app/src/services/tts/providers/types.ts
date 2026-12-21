@@ -107,6 +107,10 @@ export interface SpeechProvider {
   // (a user-edited model or style prompt): part of the cache key, so editing
   // them never replays audio made under the old settings.
   cacheScope?(req: SpeechSynthesisRequest): string;
+  // Prefetch window should only persist items accepted into the live queue,
+  // and chapter downloads should warm sentences sequentially rather than fanning
+  // out an entire chapter into a single CPU worker.
+  readonly serialDownload?: boolean;
   // Release provider resources (network handles, cache databases) when the
   // owning client shuts down.
   shutdown?(): Promise<void>;

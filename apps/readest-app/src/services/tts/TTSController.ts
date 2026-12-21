@@ -30,6 +30,7 @@ import { UserSpeechProvider } from './providers/userSpeech';
 import { isBuildingHub } from '@/services/buildingHub';
 import { isKokoroVoiceId } from './providers/kokoro';
 import { isPersonalVoiceId } from './providers/personal';
+import { isSupertonicVoiceId } from './providers/supertonic';
 import type { CustomTTSService } from '@/types/customTTS';
 import { getAccessToken, isCustomTTSAllowed } from '@/utils/access';
 import { SectionTimeline, TimelineSentence } from './SectionTimeline';
@@ -2414,14 +2415,18 @@ export class TTSController extends EventTarget {
   }
 
   async setVoice(voiceId: string, lang: string) {
-    if (isPersonalVoiceId(voiceId) || isKokoroVoiceId(voiceId)) {
+    if (isPersonalVoiceId(voiceId) || isKokoroVoiceId(voiceId) || isSupertonicVoiceId(voiceId)) {
       const ready = await withinEngineTimeout(this.ttsCustomClient.init(), false);
       this.ttsCustomVoices = ready
         ? await withinEngineTimeout(this.ttsCustomClient.getAllVoices(), [])
         : [];
       if (!this.ttsCustomVoices.some((voice) => voice.id === voiceId))
         throw new Error(
-          isKokoroVoiceId(voiceId) ? 'KOKORO_VOICE_UNAVAILABLE' : 'PERSONAL_VOICE_UNAVAILABLE',
+          isSupertonicVoiceId(voiceId)
+            ? 'SUPERTONIC_VOICE_UNAVAILABLE'
+            : isKokoroVoiceId(voiceId)
+              ? 'KOKORO_VOICE_UNAVAILABLE'
+              : 'PERSONAL_VOICE_UNAVAILABLE',
         );
     }
     this.state = 'setvoice-paused';

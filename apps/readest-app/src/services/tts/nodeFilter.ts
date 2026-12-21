@@ -5,19 +5,29 @@ import { isMutedRubyNode } from '@/utils/ruby';
 // the two MUST segment identically or timeline sentences drift from marks.
 export const createTTSNodeFilter = () => {
   const reject = createRejectFilter({
-    tags: ['canvas', 'br'],
-    // Footnotes/endnotes are hidden in the rendered page (see the
-    // `.epubtype-footnote`/`aside[epub|type]` rules in getPageLayoutStyles);
-    // skip them in TTS too, including for background sections whose
-    // documents are loaded without those styles.
+    tags: ['canvas', 'br', 'header', 'footer'],
+    // Footnotes/endnotes, page numbers, and running headers/footers should be
+    // skipped in TTS even when loaded off-screen without layout styles.
     classes: [
       'annotationLayer',
       'epubtype-footnote',
       'duokan-footnote-content',
       'duokan-footnote-item',
       'footnote-ref',
+      'footnote-backref',
+      'footnotes',
+      'footnote',
+      'endnotes',
+      'endnote',
+      'md-footnotes',
       'noteref',
       'endnote-ref',
+      'page-number',
+      'pagenum',
+      'running-header',
+      'running-footer',
+      'page-header',
+      'page-footer',
     ],
     attributeTokens: [
       {
@@ -26,19 +36,36 @@ export const createTTSNodeFilter = () => {
         tokens: ['footnote', 'endnote', 'note', 'rearnote'],
       },
       {
+        attribute: 'epub:type',
+        tokens: ['footnotes', 'endnotes', 'rearnotes', 'pagebreak', 'backlink'],
+      },
+      {
         tag: 'a',
         attribute: 'epub:type',
         tokens: ['noteref'],
       },
       {
         attribute: 'role',
-        tokens: ['doc-noteref', 'doc-footnote', 'doc-endnote'],
+        tokens: [
+          'doc-noteref',
+          'doc-footnote',
+          'doc-endnote',
+          'doc-endnotes',
+          'doc-pagebreak',
+          'doc-pageheader',
+          'doc-pagefooter',
+          'doc-backlink',
+        ],
+      },
+      {
+        attribute: 'aria-hidden',
+        tokens: ['true'],
       },
     ],
     // Note markers: a linked one, a bare superscript such as <sup>17</sup>
     // (#6790), or a bare website URL link in a note. A superscript with letters (1<sup>st</sup>) is still read.
     contents: [
-      { tag: 'a', content: /^[\[\(]?[\*\d]+[\)\]]?$/ },
+      { tag: 'a', content: /^\s*[\[\(]?(?:fn\.?\s*)?[\*\d†‡§]+[a-z]?[\)\]]?\s*$/i },
       { tag: 'a', content: /^\s*(?:https?:\/\/|www\.)\S+\s*$/i },
       { tag: 'sup', content: /^\s*[\[\(]?[\*\d†‡§]+[\)\]]?\s*$/ },
     ],

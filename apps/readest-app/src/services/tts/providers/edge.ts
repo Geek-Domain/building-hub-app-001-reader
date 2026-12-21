@@ -1,14 +1,13 @@
-import { isBuildingHub } from '@/services/buildingHub';
 // Edge (Microsoft) speech as a SpeechProvider. Pure re-homing: the WS/HTTP
 // transport, LRU + inflight caches, and voice list all stay in
 // EdgeSpeechTTS (@/libs/edgeTTS); this adapter owns the contract-level
 // concerns — the rate-1.0 invariant and permanent-error classification.
 
 import { EDGE_TTS_PROTOCOL, EdgeSpeechTTS } from '@/libs/edgeTTS';
+import { isBuildingHub } from '@/services/buildingHub';
 import type { TTSVoice } from '../types';
 import {
   SpeechProvider,
-  SpeechSynthesisFatalError,
   SpeechSynthesisPermanentError,
   SpeechSynthesisRequest,
   SpeechSynthesisResult,
@@ -19,6 +18,7 @@ export class EdgeSpeechProvider implements SpeechProvider {
   readonly label = 'Edge TTS';
   readonly fallbackVoiceId = 'en-US-AriaNeural';
   readonly cacheable = true;
+  readonly serialDownload = isBuildingHub();
 
   #tts: EdgeSpeechTTS | null = null;
 
@@ -27,7 +27,6 @@ export class EdgeSpeechProvider implements SpeechProvider {
   // fallback policy (auth state lives there); the provider just takes the
   // protocol to probe with.
   async init(protocol: EDGE_TTS_PROTOCOL = 'wss'): Promise<boolean> {
-    if (isBuildingHub()) return false;
     this.#tts = new EdgeSpeechTTS(protocol);
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -55,7 +54,6 @@ export class EdgeSpeechProvider implements SpeechProvider {
   }
 
   async getAllVoices(): Promise<TTSVoice[]> {
-    if (isBuildingHub()) return [];
     return EdgeSpeechTTS.voices;
   }
 
@@ -63,7 +61,6 @@ export class EdgeSpeechProvider implements SpeechProvider {
     req: SpeechSynthesisRequest,
     _signal: AbortSignal,
   ): Promise<SpeechSynthesisResult> {
-    if (isBuildingHub()) throw new SpeechSynthesisFatalError('ONLINE_VOICE_DISABLED');
     const tts = this.#tts;
     if (!tts) throw new Error('EdgeSpeechProvider not initialized');
     try {

@@ -62,9 +62,11 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   // language; a multilingual voice reads the chosen language's.
   const preview = useVoicePreview((voice: TTSVoice) => {
     const voiceLang = voice.lang === MULTILINGUAL_LANG ? lang : voice.lang;
-    const pageText = bookKey ? getPagePreviewText(getBookProgress(bookKey)?.range, lang) : null;
+    const pageText = bookKey
+      ? getPagePreviewText(getBookProgress(bookKey)?.range, voiceLang)
+      : null;
     return pageText
-      ? { text: pageText, lang }
+      ? { text: pageText, lang: voiceLang }
       : { text: getSampleText(voiceLang), lang: voiceLang };
   });
 
