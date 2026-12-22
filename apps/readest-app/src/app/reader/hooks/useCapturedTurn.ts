@@ -1,3 +1,4 @@
+import { isBuildingHub } from '@/services/buildingHub';
 import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { FoliateView } from '@/types/view';
@@ -51,6 +52,9 @@ let captureBroken = false;
 const isPanningFixedLayout = (viewSettings: ViewSettings) =>
   viewSettings.zoomLevel > 100 || viewSettings.zoomMode !== 'fit-page';
 
+const readerSwipe = () => isBuildingHub() && getInitializedAppService()?.isAndroidApp === true;
+const swipeRight = (rtl: boolean) => rtl || readerSwipe();
+
 const canCaptureTurn = (viewSettings: ViewSettings) =>
   isTauriAppPlatform() &&
   !captureBroken &&
@@ -80,6 +84,7 @@ export const getCapturedTurnStyle = (
   prepareNativeSlide = getInitializedAppService()?.isMobileApp === true,
 ): CapturedTurnStyle | null => {
   if (!canCaptureTurn(viewSettings)) return null;
+  if (readerSwipe() && viewSettings.pageTurnStyle === 'push') return null;
   if (isFixedLayout && isPanningFixedLayout(viewSettings)) return null;
   if (viewSettings.pageTurnStyle === 'curl' || viewSettings.pageTurnStyle === 'flip') return 'curl';
   // `fixed-layout.js` has no strip to scroll, so its push is an instant swap;
@@ -117,7 +122,7 @@ export const applyPageTurnAttributes = (
   } else {
     view.renderer.removeAttribute('turn-style');
   }
-  if (viewSettings.disableSwipe || captured) {
+  if (viewSettings.disableSwipe || captured || (readerSwipe() && !viewSettings.scrolled)) {
     view.renderer.setAttribute('no-swipe', '');
   } else {
     view.renderer.removeAttribute('no-swipe');
@@ -1029,7 +1034,7 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
           }
           gestureIntentRef.current = null;
           const { deltaX } = detail;
-          const forward = viewSettings.rtl ? deltaX > 0 : deltaX < 0;
+          const forward = swipeRight(viewSettings.rtl) ? deltaX > 0 : deltaX < 0;
           // Recognition owns the touch even at a book boundary, where no
           // captured animation can start. Otherwise a 1–6px early claim can
           // be replayed as a synthesized toolbar click on release.
@@ -1065,13 +1070,13 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
           if (style !== 'curl') {
             startedState.visualOriginDistance = Math.max(
               0,
-              dragDistance(startedState, detail.deltaX, viewSettings.rtl),
+              dragDistance(startedState, detail.deltaX, swipeRight(viewSettings.rtl)),
             );
           }
-          updateDragSample(startedState, detail, viewSettings.rtl);
+          updateDragSample(startedState, detail, swipeRight(viewSettings.rtl));
           dragRef.current = startedState;
           if (startedState.edgeTurn) edgeTurnRef.current = startedState.edgeTurn;
-          const beginning = controller.beginDrag(forward, viewSettings.rtl, style);
+          const beginning = controller.beginDrag(forward, swipeRight(viewSettings.rtl), style);
           // moveDrag buffers this initial sample even while native capture is
           // pending, then applies it before a queued release can settle.
           controller.moveDrag(startedState.progress, startedState.grabY);
@@ -1089,7 +1094,7 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
             });
           return true;
         }
-        updateDragSample(state, detail, viewSettings?.rtl ?? false);
+        updateDragSample(state, detail, swipeRight(viewSettings?.rtl ?? false));
         controller.moveDrag(state.progress, state.grabY);
         return true;
       }
@@ -1103,7 +1108,7 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
         return false;
       }
       dragRef.current = null;
-      updateDragSample(state, detail, viewSettings?.rtl ?? false);
+      updateDragSample(state, detail, swipeRight(viewSettings?.rtl ?? false));
       // Store the release position before endDrag joins the controller's
       // serialized queue. This ordering also covers touchcancel.
       controller.moveDrag(state.progress, state.grabY);
@@ -1111,7 +1116,7 @@ export const useCapturedTurn = (bookKey: string, viewRef: React.RefObject<Foliat
         afterDrag(state, controller.endDrag(false));
         return true;
       }
-      const signed = dragDistance(state, detail.deltaX, viewSettings?.rtl ?? false);
+      const signed = dragDistance(state, detail.deltaX, swipeRight(viewSettings?.rtl ?? false));
       const fullGestureVelocity = signed / (detail.deltaT || 1);
       const releaseVelocity = getReleaseVelocity(state);
       // Slide and push project the release velocity forward over a short

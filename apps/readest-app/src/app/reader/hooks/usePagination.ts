@@ -1,3 +1,5 @@
+import { isBuildingHub } from '@/services/buildingHub';
+import { rightwardTurn, turnPage } from '../utils/rightwardTurn';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { FoliateView } from '@/types/view';
@@ -730,12 +732,14 @@ export const usePagination = (
         swipeStartPanXRef.current = viewRef.current?.renderer.panX ?? null;
         return false;
       }
+      if (detail.phase === 'cancel') swipeStartPanXRef.current = undefined;
       if (detail.phase !== 'end') return false;
       const startPanX = swipeStartPanXRef.current;
       swipeStartPanXRef.current = undefined;
       const bookData = getBookData(bookKey);
       const viewSettings = getViewSettings(bookKey);
-      if (!bookData?.isFixedLayout || viewSettings?.scrolled) return false;
+      const readerSwipe = isBuildingHub() && appService?.isAndroidApp;
+      if ((!readerSwipe && !bookData?.isFixedLayout) || viewSettings?.scrolled) return false;
       if (viewSettings?.disableSwipe) return false;
 
       const { deltaX, deltaY, deltaT } = detail;
@@ -743,6 +747,24 @@ export const usePagination = (
       const panning = isPanningView(viewRef.current, viewSettings);
       if (panning) {
         if (startPanX === undefined || !isDragPastPanEdge(startPanX, deltaX)) return false;
+      }
+      if (readerSwipe && viewSettings && viewRef.current) {
+        const view = viewRef.current;
+        if (view.renderer.hasAttribute('captured-turn-style')) return false;
+        if (
+          view.renderer
+            .getContents?.()
+            .some(({ doc }) => doc.getSelection?.()?.isCollapsed === false)
+        )
+          return false;
+        const direction = rightwardTurn(deltaX, deltaY, deltaT);
+        if (!direction || startPanX === undefined) return false;
+        if (panning && !(direction === 'next' ? view.renderer.atEnd : view.renderer.atStart))
+          setFixedLayoutZoom(bookKey, view, 100);
+        const navigation = turnPage(view, direction, viewSettings.animated && !viewSettings.isEink);
+        noteEinkPageTurn(view, viewSettings, navigation);
+        void navigation.catch((error) => console.warn('[Reader] page turn failed', error));
+        return true;
       }
       const vx = Math.abs(deltaX / (deltaT || 1));
       if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 30 && vx > 0.2) {

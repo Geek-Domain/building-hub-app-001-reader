@@ -298,6 +298,19 @@ describe('useCapturedTurn scroll-lock gate', () => {
     }
   });
 
+  test.each([
+    true,
+    false,
+  ])('Android reader turns the curl in the physical swipe direction (%s)', (reader) => {
+    vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', reader ? 'true' : 'false');
+    h.android = true;
+    const view = makeView();
+    renderHook(() => useCapturedTurn('book-1', { current: view }));
+    dispatchTouchInterceptors('book-1', detail('start', 0, 0, 0, 150));
+    dispatchTouchInterceptors('book-1', detail('move', 60, 0, 16, 150));
+    expect(h.controller.beginDrag).toHaveBeenCalledExactlyOnceWith(reader, reader, 'curl');
+  });
+
   test('accepts a new native curl swipe while a previous tap is settling', async () => {
     h.android = true;
     h.renderer.previewPage = async () => null;
