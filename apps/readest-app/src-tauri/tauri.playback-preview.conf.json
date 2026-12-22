@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Building Hub Reader Playback Fix",
+  "productName": "βeta E-Reader",
   "identifier": "com.geekdomain.buildinghub.reader.preview.playback",
   "build": {
     "beforeBuildCommand": ""

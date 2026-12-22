@@ -10,7 +10,7 @@ from unittest.mock import patch
 import preview_guard as guard
 
 REPAIR_ID = 'com.geekdomain.buildinghub.reader.preview.playback'
-REPAIR_LABEL = 'Building Hub Reader Playback Fix'
+REPAIR_LABEL = 'βeta E-Reader'
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -43,7 +43,7 @@ class PlaybackPreviewTests(unittest.TestCase):
     def test_repair_overlay_and_source_contract(self):
         result = guard.check_source(ROOT, playback_repair=True)
         self.assertEqual(result['previewId'], REPAIR_ID)
-        overlay = json.loads((ROOT / 'apps/readest-app/src-tauri/tauri.playback-preview.conf.json').read_text())
+        overlay = json.loads((ROOT / 'apps/readest-app/src-tauri/tauri.playback-preview.conf.json').read_text(encoding="utf-8"))
         self.assertEqual(overlay['productName'], REPAIR_LABEL)
         self.assertEqual(overlay['build']['beforeBuildCommand'], '')
         self.assertEqual(overlay['plugins']['deep-link']['mobile'], [])
@@ -51,7 +51,7 @@ class PlaybackPreviewTests(unittest.TestCase):
         self.assertEqual(overlay['plugins']['updater']['endpoints'], [])
 
     def test_repair_requires_both_flags_and_uses_exclusive_adapters(self):
-        gradle = (ROOT / 'apps/readest-app/src-tauri/gen/android/app/build.gradle.kts').read_text()
+        gradle = (ROOT / 'apps/readest-app/src-tauri/gen/android/app/build.gradle.kts').read_text(encoding="utf-8")
         self.assertIn('val isBuildingHubPlaybackRepair = isBuildingHubPreview &&', gradle)
         self.assertIn('System.getenv("BUILDING_HUB_PLAYBACK_REPAIR") == "1"', gradle)
         self.assertIn('if (isBuildingHubPlaybackRepair) "src/buildingHubPlaybackRepair/java"', gradle)
@@ -61,9 +61,9 @@ class PlaybackPreviewTests(unittest.TestCase):
         android = ROOT / 'apps/readest-app/src-tauri/gen/android/app/src'
         adapter = android / 'buildingHubPlaybackRepair/java'
         self.assertIn('abstract class TauriActivity : ' + REPAIR_ID + '.TauriActivity()',
-                      (adapter / 'com/bilingify/readest/TauriActivity.kt').read_text())
+                      (adapter / 'com/bilingify/readest/TauriActivity.kt').read_text(encoding="utf-8"))
         self.assertIn('typealias BuildConfig = com.bilingify.readest.BuildConfig',
-                      (adapter / Path(REPAIR_ID.replace('.', '/')) / 'BuildConfig.kt').read_text())
+                      (adapter / Path(REPAIR_ID.replace('.', '/')) / 'BuildConfig.kt').read_text(encoding="utf-8"))
         self.assertTrue((android / 'main/java' / Path(REPAIR_ID.replace('.', '/')) / '.gitkeep').is_file())
 
     def test_cli_selects_repair_profile(self):

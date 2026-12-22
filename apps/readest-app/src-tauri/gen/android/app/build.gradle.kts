@@ -19,7 +19,7 @@ val isBuildingHubPreview = System.getenv("BUILDING_HUB_PREVIEW") == "1"
 val isBuildingHubPlaybackRepair = isBuildingHubPreview &&
     System.getenv("BUILDING_HUB_PLAYBACK_REPAIR") == "1"
 val buildingHubPreviewLabel = if (isBuildingHubPlaybackRepair) {
-    "Building Hub Reader Playback Fix"
+    "βeta E-Reader"
 } else {
     "Building Hub Reader Preview"
 }

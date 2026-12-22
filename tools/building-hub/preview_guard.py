@@ -19,7 +19,7 @@ PREVIEW_ID = "com.geekdomain.buildinghub.reader.preview"
 BASELINE_ID = "com.bilingify.readest"
 PREVIEW_LABEL = "Building Hub Reader Preview"
 PLAYBACK_REPAIR_ID = PREVIEW_ID + ".playback"
-PLAYBACK_REPAIR_LABEL = "Building Hub Reader Playback Fix"
+PLAYBACK_REPAIR_LABEL = "βeta E-Reader"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
@@ -133,7 +133,7 @@ def check_source(root: Path, playback_repair: bool = False) -> dict:
 
 def invoke(args: list[str]) -> str:
     try:
-        proc = subprocess.run(args, check=False, capture_output=True, text=True, timeout=120)
+        proc = subprocess.run(args, check=False, capture_output=True, text=True, encoding="utf-8", timeout=120)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise GateError(f"Tool could not run: {args[0]} ({type(exc).__name__})") from exc
     require(proc.returncode == 0,
