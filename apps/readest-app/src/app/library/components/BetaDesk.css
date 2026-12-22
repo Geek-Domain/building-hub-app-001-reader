@@ -1,0 +1,161 @@
+.beta-desk {
+  flex: none;
+  padding: 0 16px 10px;
+  width: 100%;
+  max-width: 840px;
+  margin-inline: auto;
+}
+.beta-desk button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.beta-desk button:focus-visible {
+  outline: 3px solid #cb9442;
+  outline-offset: -3px;
+}
+.bd-bar,
+.bd-bottom,
+.bd-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bd-logo {
+  font:
+    bold 26px / 1 Georgia,
+    serif;
+  letter-spacing: -1px;
+}
+.bd-logo em {
+  font:
+    normal 19px Georgia,
+    serif;
+  letter-spacing: 0;
+}
+.bd-health,
+.bd-bottom {
+  font-size: 12px;
+  font-weight: 500;
+}
+.bd-panel {
+  background: radial-gradient(ellipse at 0% 10%, #265b54, transparent 72%), #102c30;
+  color: #fff6df;
+  border-radius: 19px;
+  overflow: hidden;
+}
+.beta-desk .bd-current {
+  width: 100%;
+  padding: 18px 20px 14px;
+  gap: 21px;
+  text-align: start;
+}
+.bd-art {
+  display: block;
+  position: relative;
+  width: 88px;
+  height: 128px;
+  flex: none;
+  box-shadow: 0 9px 13px #04161777;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #b38954;
+}
+.bd-art > * {
+  width: 100%;
+  height: 100%;
+}
+.bd-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  flex: 1;
+}
+.bd-caption {
+  text-transform: uppercase;
+  color: #f3ce91;
+  letter-spacing: 1.7px;
+  font: 600 10px / 1.5 system-ui;
+}
+.bd-copy strong {
+  font:
+    normal 23px / 1.08 Georgia,
+    serif;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 6px 0 3px;
+  overflow-wrap: anywhere;
+}
+.bd-by {
+  font-size: 12px;
+  color: #daebe8;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bd-progress {
+  width: 100%;
+  gap: 9px;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.bd-progress progress {
+  width: 100%;
+  min-width: 0;
+  height: 4px;
+  appearance: none;
+}
+.bd-progress progress::-webkit-progress-bar {
+  background: #ffffff38;
+  border-radius: 5px;
+}
+.bd-progress progress::-webkit-progress-value {
+  background: #eac689;
+  border-radius: 5px;
+}
+.bd-cta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 600 13px system-ui;
+  margin-top: 10px;
+  color: #ffe0a8;
+}
+.bd-bottom {
+  margin-inline: 18px;
+  border-top: 1px solid #ffffff30;
+  color: #c7dfdb;
+  min-height: 39px;
+  gap: 5px;
+}
+.bd-bottom button {
+  color: #ffdfa4;
+}
+@media (max-height: 590px) {
+  .bd-panel {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .beta-desk .bd-current {
+    padding: 12px;
+    gap: 13px;
+  }
+  .bd-art {
+    width: 70px;
+    height: 105px;
+  }
+  .bd-copy strong {
+    font-size: 19px;
+  }
+  .bd-bottom {
+    font-size: 11px;
+    margin-inline: 10px;
+  }
+}

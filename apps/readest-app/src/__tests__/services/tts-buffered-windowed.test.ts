@@ -215,6 +215,61 @@ describe('BufferedTTSClient with a windowed provider', () => {
         language: 'en',
       }));
 
+    test('resolves each language once before the first synthesis, including its lookahead', async () => {
+      parsedMarks = marksOf(...Array(32).fill(20));
+      parsedMarks[3]!.language = 'fr';
+      const provider = makeProvider({
+        prefetch: vi.fn(),
+        synthesize: vi.fn(async () => {
+          throw new types.SpeechSynthesisFatalError('end probe');
+        }),
+      });
+      const client = await start(provider);
+      const resolve = vi.spyOn(client, 'getVoiceIdFromLang');
+      await speak(client, new AbortController().signal).done;
+      expect(resolve.mock.calls).toEqual([['en'], ['fr']]);
+      expect(prefetchCalls(provider)[0]!.texts).toHaveLength(32);
+    });
+
+    test('respects local queue limits through the cache for both playback and preload', async () => {
+      const { CachingProvider } = await import('@/services/tts/providers/cache');
+      parsedMarks = marksOf(20, 20, 20, 20, 20);
+      const provider = makeProvider({
+        cacheable: false,
+        prefetchLimits: { maxForeground: 3, maxBackground: 2 },
+        prefetch: vi.fn(),
+        synthesize: vi.fn(async () => {
+          throw new types.SpeechSynthesisFatalError('end probe');
+        }),
+      });
+      const client = await start(
+        new CachingProvider(provider, { get: async () => null, put: async () => {} }),
+      );
+      const signal = new AbortController().signal;
+      await speak(client, signal, true).done;
+      await speak(client, signal).done;
+      const texts = parsedMarks.map((mark) => mark.text);
+      expect(prefetchCalls(provider).map((call) => call.texts)).toEqual([
+        texts.slice(0, 2),
+        texts.slice(0, 3),
+      ]);
+    });
+
+    test('stops resolving voices when playback is cancelled during lookahead', async () => {
+      const provider = makeProvider({ prefetch: vi.fn() });
+      const client = await start(provider);
+      const abort = new AbortController();
+      const resolve = vi.spyOn(client, 'getVoiceIdFromLang').mockImplementation(async () => {
+        abort.abort();
+        return 'v1';
+      });
+      await speak(client, abort.signal).done;
+      await flush();
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(provider.prefetch).not.toHaveBeenCalled();
+      expect(provider.synthesize).not.toHaveBeenCalled();
+    });
+
     test('caps the lookahead at 32 marks', async () => {
       parsedMarks = Array.from({ length: 40 }, (_, i) => ({
         name: String(i),

@@ -1,3 +1,4 @@
+import BetaDesk from './BetaDesk';
 import LibraryEmptyState from './LibraryEmptyState';
 import LibraryImportButton from './LibraryImportButton';
 import clsx from 'clsx';
@@ -1029,6 +1030,15 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       aria-label={_('Bookshelf')}
       className='bookshelf flex min-h-0 grow flex-col focus:outline-hidden'
     >
+      {process.env['NEXT_PUBLIC_BUILDING_HUB'] === 'true' &&
+        !groupId &&
+        !shelfId &&
+        !queryTerm &&
+        !contentSearch?.query.trim() &&
+        !isSelectMode &&
+        !settings.globalViewSettings?.isEink && (
+          <BetaDesk books={visibleBooks} open={(book) => void openBook(book)} />
+        )}
       {!contentSearch?.query.trim() && queryTerm && (
         <div className='flex shrink-0 justify-center px-4 pb-2'>
           <button

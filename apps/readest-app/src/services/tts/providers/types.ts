@@ -111,6 +111,8 @@ export interface SpeechProvider {
   // and chapter downloads should warm sentences sequentially rather than fanning
   // out an entire chapter into a single CPU worker.
   readonly serialDownload?: boolean;
+  // Limit playback lookahead to the number of requests the engine can queue.
+  readonly prefetchLimits?: { maxForeground: number; maxBackground: number };
   // Release provider resources (network handles, cache databases) when the
   // owning client shuts down.
   shutdown?(): Promise<void>;

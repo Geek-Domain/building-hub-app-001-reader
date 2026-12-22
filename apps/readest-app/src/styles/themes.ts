@@ -150,19 +150,51 @@ export const themes = [
     },
   },
   {
-    name: 'gray',
-    label: _('Gray'),
+    name: 'paper',
+    label: _('Paper'),
     colors: {
-      light: generateLightPalette({ fg: '#222222', bg: '#e0e0e0', primary: '#4488cc' }),
-      dark: generateDarkPalette({ fg: '#c6c6c6', bg: '#444444', primary: '#88ccee' }),
+      light: generateLightPalette({ fg: '#282620', bg: '#faf8f1', primary: '#7a432a' }),
+      dark: generateDarkPalette({ fg: '#e5dfd2', bg: '#24221e', primary: '#efb692' }),
+    },
+  },
+  {
+    name: 'midnight',
+    label: _('Midnight'),
+    colors: {
+      light: generateLightPalette({ fg: '#1b213c', bg: '#eff0fa', primary: '#48459a' }),
+      dark: generateDarkPalette({ fg: '#c9cde3', bg: '#0e1221', primary: '#afb8ff' }),
     },
   },
   {
     name: 'sepia',
     label: _('Sepia'),
     colors: {
-      light: generateLightPalette({ fg: '#5b4636', bg: '#f1e8d0', primary: '#008b8b' }),
+      light: generateLightPalette({ fg: '#5b4636', bg: '#f1e8d0', primary: '#695023' }),
       dark: generateDarkPalette({ fg: '#ffd595', bg: '#342e25', primary: '#48d1cc' }),
+    },
+  },
+  {
+    name: 'focus',
+    label: _('Focus'),
+    colors: {
+      light: generateLightPalette({ fg: '#111912', bg: '#edf4eb', primary: '#235639' }),
+      dark: generateDarkPalette({ fg: '#e1eddf', bg: '#101c15', primary: '#a2d6ad' }),
+    },
+  },
+  {
+    name: 'ocean',
+    label: _('Ocean'),
+    colors: {
+      light: generateLightPalette({ fg: '#15343b', bg: '#e1f2f4', primary: '#075e70' }),
+      dark: generateDarkPalette({ fg: '#c2e0e4', bg: '#0d2831', primary: '#68d2df' }),
+    },
+  },
+  {
+    name: 'gray',
+    label: _('Gray'),
+    colors: {
+      light: generateLightPalette({ fg: '#222222', bg: '#e0e0e0', primary: '#4488cc' }),
+      dark: generateDarkPalette({ fg: '#c6c6c6', bg: '#444444', primary: '#88ccee' }),
     },
   },
   {

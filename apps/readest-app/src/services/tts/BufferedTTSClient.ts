@@ -327,29 +327,35 @@ export class BufferedTTSClient implements TTSClient {
     }
   }
 
-  // Requests for marks, voices resolved exactly as playback does.
-  async #requestsFor(marks: TTSMark[]): Promise<SpeechSynthesisRequest[]> {
-    const reqs: SpeechSynthesisRequest[] = [];
-    for (const mark of marks) {
-      const voice = await this.getVoiceIdFromLang(mark.language);
-      reqs.push({ lang: mark.language, text: mark.text, voice, pitch: this.#pitch });
-    }
-    return reqs;
-  }
-
-  // The marks from `from` within `horizonSec` of estimated audio (at least the
-  // first, at most PREFETCH_AHEAD_MARKS).
-  async #marksAhead(marks: TTSMark[], from: number, horizonSec: number): Promise<TTSMark[]> {
-    const ahead: TTSMark[] = [];
+  // Resolve once per language within a single window. A new window must see
+  // preference changes and the most recently spoken fallback voice.
+  async #requestsAhead(
+    marks: TTSMark[],
+    from: number,
+    signal: AbortSignal,
+    background: boolean,
+  ): Promise<SpeechSynthesisRequest[]> {
+    const limits = this.provider.prefetchLimits;
+    const cap = background ? limits?.maxBackground : limits?.maxForeground;
+    const limit = Math.min(PREFETCH_AHEAD_MARKS, cap ?? PREFETCH_AHEAD_MARKS);
+    const horizonSec = background ? PRELOAD_AHEAD_SEC : PREFETCH_AHEAD_SEC;
+    const voices = new Map<string, string>();
+    const requests: SpeechSynthesisRequest[] = [];
     let seconds = 0;
-    for (let i = from; i < marks.length && ahead.length < PREFETCH_AHEAD_MARKS; i++) {
-      const mark = marks[i]!;
-      const voice = await this.getVoiceIdFromLang(mark.language);
-      seconds += estimateSentenceSeconds(mark.text, mark.language, voice);
-      if (ahead.length > 0 && seconds > horizonSec) break;
-      ahead.push(mark);
+    for (let i = from; i < marks.length && requests.length < limit; i++) {
+      if (signal.aborted) return [];
+      const { language: lang, text } = marks[i]!;
+      let voice = voices.get(lang);
+      if (voice === undefined) {
+        voice = await this.getVoiceIdFromLang(lang);
+        if (signal.aborted) return [];
+        voices.set(lang, voice);
+      }
+      seconds += estimateSentenceSeconds(text, lang, voice);
+      if (requests.length > 0 && seconds > horizonSec) break;
+      requests.push({ lang, text, voice, pitch: this.#pitch });
     }
-    return ahead;
+    return requests;
   }
 
   // A prefetched sentence counts as buffered once its audio exists, as an Edge
@@ -358,22 +364,12 @@ export class BufferedTTSClient implements TTSClient {
     if (req.voice) this.#recordDurations(req.voice, req.text, result.boundaries);
   };
 
-  // Tell a windowed provider which marks come next.
-  async #prefetchAhead(marks: TTSMark[], from: number, signal: AbortSignal) {
-    if (!this.provider.prefetch) return;
-    const ahead = await this.#marksAhead(marks, from, PREFETCH_AHEAD_SEC);
-    if (signal.aborted) return;
-    this.provider.prefetch(await this.#requestsFor(ahead), 'listen', signal, {
-      onDelivered: this.#onPrefetchDelivered,
-    });
-  }
-
   async *#preload(marks: TTSMark[], signal: AbortSignal) {
     // The lookahead cannot see past the current paragraph: hint each upcoming
     // paragraph's first minute at background priority, and let the scheduler's
     // lookahead do the rest once the paragraph starts.
     if (this.provider.prefetch) {
-      const reqs = await this.#requestsFor(await this.#marksAhead(marks, 0, PRELOAD_AHEAD_SEC));
+      const reqs = await this.#requestsAhead(marks, 0, signal, true);
       if (reqs.length && !signal.aborted) {
         const first = reqs[0];
         this.provider.prefetch(reqs, 'listen', signal, {
@@ -448,19 +444,25 @@ export class BufferedTTSClient implements TTSClient {
     try {
       for (const [index, mark] of marks.entries()) {
         if (signal.aborted || this.#activeGeneration !== generation) return;
-        await this.#prefetchAhead(marks, index, signal);
-        // Voices resolve per mark: mixed-language sections speak (and record
-        // durations under) the voice actually used for each sentence.
-        const voiceId = await this.getVoiceIdFromLang(mark.language);
-        this.#speakingLang = mark.language;
-        this.#currentVoiceId = voiceId;
-
-        const req: SpeechSynthesisRequest = {
+        const windowRequests = this.provider.prefetch
+          ? await this.#requestsAhead(marks, index, signal, false)
+          : [];
+        if (signal.aborted || this.#activeGeneration !== generation) return;
+        const req = windowRequests[0] ?? {
           lang: mark.language,
           text: mark.text,
-          voice: voiceId,
+          voice: await this.getVoiceIdFromLang(mark.language),
           pitch: this.#pitch,
         };
+        if (signal.aborted || this.#activeGeneration !== generation) return;
+        if (windowRequests.length) {
+          this.provider.prefetch?.(windowRequests, 'listen', signal, {
+            onDelivered: this.#onPrefetchDelivered,
+          });
+        }
+        const voiceId = req.voice;
+        this.#speakingLang = mark.language;
+        this.#currentVoiceId = voiceId;
         if (index === 0) this.#playingParagraphKey = this.#preparedKey(req, rate);
         let audio: { data: ArrayBuffer; boundaries: TTSWordBoundary[] } | undefined;
         try {

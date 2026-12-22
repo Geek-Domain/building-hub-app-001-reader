@@ -107,11 +107,11 @@ export class KokoroSpeechProvider implements SpeechProvider {
   readonly id = 'kokoro-tts';
   readonly label = 'Kokoro Expressive (offline)';
   readonly cacheable = false;
+  readonly prefetchLimits = { maxForeground: 3, maxBackground: 2 };
   readonly #scheduler = new LocalSpeechScheduler({
     invoke: (req, signal) => this.#invokeSynthesize(req, signal),
     validate: (req) => isKokoroVoiceId(req.voice) && req.lang.toLowerCase().split('-')[0] === 'en',
-    maxForeground: 3,
-    maxBackground: 2,
+    ...this.prefetchLimits,
   });
 
   async init(): Promise<boolean> {
