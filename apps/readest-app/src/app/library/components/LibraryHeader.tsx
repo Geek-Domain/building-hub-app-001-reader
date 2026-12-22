@@ -1,11 +1,10 @@
 import clsx from 'clsx';
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { FaChevronDown, FaSearch } from 'react-icons/fa';
+import { FaChevronDown } from 'react-icons/fa';
 import { MdClose, MdHistory, MdManageSearch } from 'react-icons/md';
-import { PiPlus } from 'react-icons/pi';
+import { PiPlus, PiList, PiMagnifyingGlass } from 'react-icons/pi';
 import { PiSelectionAll, PiSelectionAllFill } from 'react-icons/pi';
 import { PiDotsThreeCircle } from 'react-icons/pi';
-import { MdOutlineMenu } from 'react-icons/md';
 import { IoMdCloseCircle } from 'react-icons/io';
 
 import { useEnv } from '@/context/EnvContext';
@@ -196,7 +195,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                 {searchTarget === 'text' ? (
                   <MdManageSearch className='h-5 w-5 -translate-y-[1px]' />
                 ) : (
-                  <FaSearch className='h-3.5 w-3.5' />
+                  <PiMagnifyingGlass aria-hidden size={20} />
                 )}
               </button>
             </div>
@@ -296,7 +295,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
                     'exclude-title-bar-mousedown dropdown-bottom dropdown-center cursor-pointer',
                   )}
                   buttonClassName='p-0 h-6 min-h-6 w-6 flex touch-target items-center justify-center bg-transparent!'
-                  toggleButton={<PiPlus role='none' className='m-0.5 h-5 w-5' />}
+                  toggleButton={<PiPlus role='none' className='m-0.5 h-6 w-6' />}
                 >
                   <ImportMenu
                     onImportBooksFromFiles={onImportBooksFromFiles}
@@ -428,7 +427,7 @@ const LibraryHeader: React.FC<LibraryHeaderProps> = ({
               label={_('Settings Menu')}
               className='exclude-title-bar-mousedown dropdown-bottom dropdown-end'
               buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
-              toggleButton={<MdOutlineMenu role='none' size={iconSize18} />}
+              toggleButton={<PiList role='none' size={23} />}
             >
               <SettingsMenu onPullLibrary={onPullLibrary} />
             </Dropdown>

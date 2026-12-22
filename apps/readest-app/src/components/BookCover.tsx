@@ -1,3 +1,4 @@
+import ClothCover from './ClothCover';
 import clsx from 'clsx';
 import Image from 'next/image';
 import { createContext, memo, useContext, useEffect, useRef, useState } from 'react';
@@ -215,7 +216,18 @@ const BookCover: React.FC<BookCoverProps> = memo<BookCoverProps>(
                 }
           }
         >
-          {hideCovers ? (
+          {process.env['NEXT_PUBLIC_BUILDING_HUB'] === 'true' &&
+          mode === 'grid' &&
+          !hideCovers &&
+          !isPreview &&
+          (!displayCoverUrl || imageError) ? (
+            <>
+              <ClothCover title={formatTitle(book.title)} author={author || ''} seed={book.hash} />
+              {book.format && !['ABS', 'OPDSAUDIO', 'BOOKORBIT'].includes(book.format) && (
+                <span className='fallback-cover-format sr-only'>{book.format.toUpperCase()}</span>
+              )}
+            </>
+          ) : hideCovers ? (
             <>
               <div className='flex h-1/2 items-center justify-center'>
                 <span

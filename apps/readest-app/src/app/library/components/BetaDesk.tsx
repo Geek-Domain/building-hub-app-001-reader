@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { PiHeartbeat, PiCaretDown, PiShuffle, PiArrowRight } from 'react-icons/pi';
+import {
+  PiHeartbeat,
+  PiCaretDown,
+  PiShuffle,
+  PiArrowRight,
+  PiBookOpenText,
+  PiArrowUUpLeft,
+} from 'react-icons/pi';
 import type { Book } from '@/types/book';
 import BookCover from '@/components/BookCover';
 import { formatAuthors } from '@/utils/book';
@@ -58,6 +65,7 @@ export default function BetaDesk({ books, open }: { books: Book[]; open: (book: 
             type='button'
             aria-expanded={!small}
             disabled={!book}
+            aria-label={small ? _('Expand current book') : _('Collapse current book')}
             onClick={() => {
               setSmall(!small);
               try {
@@ -67,45 +75,52 @@ export default function BetaDesk({ books, open }: { books: Book[]; open: (book: 
               }
             }}
           >
+            <PiBookOpenText className='bd-mark' size={26} aria-hidden />
             <span className='bd-logo'>
               βeta <em>E-Reader</em>
             </span>
             {book && (
-              <PiCaretDown aria-hidden style={{ transform: small ? '' : 'rotate(180deg)' }} />
+              <PiCaretDown
+                size={16}
+                aria-hidden
+                style={{ transform: small ? '' : 'rotate(180deg)' }}
+              />
             )}
           </button>
           <button type='button' className='bd-health' onClick={() => setHealth(true)}>
-            <PiHeartbeat size={21} aria-hidden />
-            {_('Health check')}
+            <PiHeartbeat size={22} aria-hidden />
+            <span>{_('Health check')}</span>
           </button>
         </div>
         {!small && book && (
-          <div className='bd-panel'>
-            <button type='button' className='bd-current' onClick={() => open(book)}>
-              <span className='bd-art'>
-                <BookCover book={book} mode='grid' coverFit='crop' showSpine />
-              </span>
-              <span className='bd-copy'>
-                <span className='bd-caption'>
-                  {book === current ? _('Continue reading') : _('From your shelf')}
+          <>
+            <div className='bd-panel'>
+              <button type='button' className='bd-current' onClick={() => open(book)}>
+                <span className='bd-art' key={book.hash} aria-hidden='true'>
+                  <BookCover book={book} mode='grid' coverFit='crop' showSpine />
                 </span>
-                <strong dir='auto'>{book.title}</strong>
-                <span className='bd-by' dir='auto'>
-                  {formatAuthors(book.author, book.primaryLanguage)}
-                </span>
-                {total > 0 && (
-                  <span className='bd-progress'>
-                    <progress value={percent} max={100} />
-                    {percent}%
+                <span className='bd-copy' key={'text-' + book.hash}>
+                  <span className='bd-caption'>
+                    {book === current ? _('Continue reading') : _('From your shelf')}
                   </span>
-                )}
-                <span className='bd-cta'>
-                  {page > 0 ? _('Resume') : _('Open book')} <PiArrowRight aria-hidden />
+                  <strong dir='auto'>{book.title}</strong>
+                  <span className='bd-by' dir='auto'>
+                    {formatAuthors(book.author, book.primaryLanguage)}
+                  </span>
+                  {total > 0 && (
+                    <span className='bd-progress'>
+                      <progress value={percent} max={100} />
+                      {percent}%
+                    </span>
+                  )}
+                  <span className='bd-cta'>
+                    {page > 0 ? _('Resume') : _('Open book')} <PiArrowRight size={17} aria-hidden />
+                  </span>
                 </span>
-              </span>
-            </button>
+              </button>
+            </div>
             <div className='bd-bottom'>
-              <span>
+              <span aria-live='polite'>
                 {reading} {_('reading')} · {finished} {_('finished')}
               </span>
               {books.length > 1 && (
@@ -113,12 +128,16 @@ export default function BetaDesk({ books, open }: { books: Book[]; open: (book: 
                   type='button'
                   onClick={pick && current ? () => setPick(undefined) : shuffle}
                 >
-                  <PiShuffle aria-hidden size={18} />
+                  {pick && current ? (
+                    <PiArrowUUpLeft aria-hidden size={19} />
+                  ) : (
+                    <PiShuffle aria-hidden size={20} />
+                  )}
                   {pick && current ? _('Back to current') : _('Surprise me')}
                 </button>
               )}
             </div>
-          </div>
+          </>
         )}
       </section>
       {health && <Health onClose={() => setHealth(false)} />}
