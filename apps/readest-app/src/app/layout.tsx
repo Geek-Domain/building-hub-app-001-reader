@@ -30,12 +30,12 @@ export const metadata: Metadata = {
   description,
   generator: 'Next.js',
   manifest: hub ? undefined : '/manifest.json',
-  keywords: ['epub', 'pdf', 'ebook', 'reader', hub ? 'building hub' : 'readest', 'pwa'],
+  keywords: ['epub', 'pdf', 'ebook', 'reader', hub ? 'βeta E-Reader' : 'readest', 'pwa'],
   authors: [
     {
-      name: hub ? 'Building Hub' : 'readest',
+      name: hub ? 'Geek-Domain' : 'readest',
       url: hub
-        ? 'https://github.com/Geek-Domain/building-hub-app-001-reader'
+        ? 'https://github.com/Geek-Domain/beta-e-reader'
         : 'https://github.com/readest/readest',
     },
   ],

@@ -203,10 +203,10 @@ export const AboutWindow = () => {
                 <>
                   Preview source:{' '}
                   <Link
-                    href='https://github.com/Geek-Domain/building-hub-app-001-reader'
+                    href='https://github.com/Geek-Domain/beta-e-reader'
                     className='text-blue-500 underline'
                   >
-                    Building Hub Reader
+                    βeta E-Reader
                   </Link>
                   . Original{' '}
                 </>

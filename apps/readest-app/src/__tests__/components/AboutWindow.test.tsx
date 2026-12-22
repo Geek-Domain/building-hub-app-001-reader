@@ -92,13 +92,13 @@ describe('AboutWindow version label', () => {
     vi.stubEnv('NEXT_PUBLIC_BUILDING_HUB', 'true');
     try {
       const label = await openDialog();
-      expect(screen.getByRole('heading', { name: 'Building Hub Reader Preview' })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'βeta E-Reader' })).toBeTruthy();
       expect(screen.getByText(/Bilingify LLC/)).toBeTruthy();
       expect(screen.queryByText('Check Update')).toBeNull();
       fireEvent.click(label);
       await waitFor(() =>
         expect(mockWriteTextToClipboard).toHaveBeenCalledWith(
-          expect.stringContaining('Building Hub Reader Preview 0.11.20'),
+          expect.stringContaining('βeta E-Reader 0.11.20'),
         ),
       );
     } finally {
