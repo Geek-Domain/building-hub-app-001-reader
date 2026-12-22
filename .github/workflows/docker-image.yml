@@ -18,6 +18,8 @@ permissions:
 
 jobs:
   build:
+    # Android previews ship their own signed APK.
+    if: github.event_name != 'release' || !endsWith(github.event.release.tag_name, '-beta-reader')
     permissions:
       contents: read
       packages: write

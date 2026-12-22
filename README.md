@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/readest-app/public/building-hub-reader.png" width="96" alt="Gold book and ivory beta on green"></p>
+![Beta E-Reader for Android, read and listen to EPUB and PDF books](docs/branding/beta-reader.jpg)
 
 # βeta E-Reader
 
@@ -6,7 +6,7 @@ An Android reader for EPUB and PDF books with a personal library, reading themes
 
 ## Try the reader
 
-[Public Android previews](https://github.com/Geek-Domain/beta-e-reader/releases) are for ARM64 devices. Check the release version before downloading. Source changes can be newer than the available APK. Keep the same application ID and signing certificate when installing an update over an existing library.
+[Download the Android preview (0.12.24)](https://github.com/Geek-Domain/beta-e-reader/releases/download/v0.12.24-beta-reader/Beta-E-Reader-0.12.24-arm64.apk) for ARM64 devices running Android 8 or later. [Release notes and checksums](https://github.com/Geek-Domain/beta-e-reader/releases/tag/v0.12.24-beta-reader) cover the checks performed and remaining limitations. To keep your library, update the existing playback preview in place. Back up your books before testing.
 
 * Swipe right for the next page and left for the previous page in the Android paginated reader. Scrolling mode keeps its usual gestures.
 * Select **Resume** to return to your book. Open **Health check** to test audio output or inspect installed offline voices.

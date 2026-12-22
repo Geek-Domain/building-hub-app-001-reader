@@ -9,6 +9,8 @@ permissions: read-all
 
 jobs:
   get-release:
+    # Android previews ship their own signed APK.
+    if: github.event_name != 'release' || !endsWith(github.event.release.tag_name, '-beta-reader')
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -724,7 +726,7 @@ jobs:
   # desktop legs that also rewrite latest.json) never race on the asset.
   update-android-latest-json:
     needs: [get-release, build-tauri]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.get-release.result == 'success' }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
