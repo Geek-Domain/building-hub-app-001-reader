@@ -1,8 +1,18 @@
 diff --git a/tts.js b/tts.js
-index c656abb..ba33915 100644
+index c656abb..1ad14f9 100644
 --- a/tts.js
 +++ b/tts.js
-@@ -178,7 +178,181 @@ const skipLineHyphens = nodeFilter => nodeFilter && (node =>
+@@ -154,5 +154,9 @@ const getFragmentWithMarks = (range, textWalker, nodeFilter, granularity) => {
+         range.insertNode(mark)
+     }
+     const ssml = fragmentToSSML(fragment, nodeFilter, { lang, alphabet })
++    const start = range.startContainer
++    const element = start.nodeType === 1 ? start : start.parentElement
++    if (element?.closest?.('h1,h2,h3,h4,h5,h6,[role="heading"]'))
++        ssml.documentElement.setAttribute('data-heading', 'true')
+     return { entries, ssml }
+ }
+@@ -178,7 +182,181 @@ const skipLineHyphens = nodeFilter => nodeFilter && (node =>
  // hyphenated across the break when the next line goes on in lowercase
  // (explanator-ily), keeping it before a capital (Javier-Castellanos). The
  // space is a text node of its own beside the <br>, where it doesn't render.
@@ -185,7 +195,7 @@ index c656abb..ba33915 100644
      const walker = doc.createTreeWalker(textLayer, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
      const wraps = []
      let last = null, br = null
-@@ -187,7 +361,7 @@ const joinPDFLines = (doc, textLayer) => {
+@@ -187,7 +365,7 @@ const joinPDFLines = (doc, textLayer) => {
              if (node.localName === 'br') br = last ? { br: node, before: last } : null
              continue
          }
@@ -194,7 +204,7 @@ index c656abb..ba33915 100644
          if (br) wraps.push({ ...br, after: node })
          br = null
          last = node
-@@ -212,16 +386,43 @@ const joinPDFLines = (doc, textLayer) => {
+@@ -212,16 +390,43 @@ const joinPDFLines = (doc, textLayer) => {
  // Text nodes are split at sentence boundaries so that every block range
  // aligns with node edges — this prevents the text walker from including
  // text outside the sentence in word marks.
@@ -243,7 +253,7 @@ index c656abb..ba33915 100644
      if (!nodes.length) return
  
      const fullText = nodes.map(n => n.nodeValue).join('')
-@@ -250,15 +451,18 @@ function* getPDFSentenceBlocks(doc, textLayer) {
+@@ -250,15 +455,18 @@ function* getPDFSentenceBlocks(doc, textLayer) {
          }
      }
  
@@ -265,7 +275,7 @@ index c656abb..ba33915 100644
          if (isEnd) {
              const range = doc.createRange()
              range.setStart(nodes[groupStart], 0)
-@@ -280,7 +484,7 @@ function* getBlocks(doc, nodeFilter) {
+@@ -280,7 +488,7 @@ function* getBlocks(doc, nodeFilter) {
      // For PDF text layers, yield sentence-level blocks
      const textLayer = root.querySelector?.('.textLayer')
      if (textLayer) {
@@ -274,7 +284,7 @@ index c656abb..ba33915 100644
          return
      }
  
-@@ -311,10 +515,17 @@ function* getBlocks(doc, nodeFilter) {
+@@ -311,10 +519,17 @@ function* getBlocks(doc, nodeFilter) {
          }
          if (blockTags.has(name)) {
              if (last) {

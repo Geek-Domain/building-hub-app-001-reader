@@ -67,11 +67,30 @@ export const createTTSNodeFilter = () => {
     contents: [
       { tag: 'a', content: /^\s*[\[\(]?(?:fn\.?\s*)?[\*\d†‡§]+[a-z]?[\)\]]?\s*$/i },
       { tag: 'a', content: /^\s*(?:https?:\/\/|www\.)\S+\s*$/i },
-      { tag: 'sup', content: /^\s*[\[\(]?[\*\d†‡§]+[\)\]]?\s*$/ },
     ],
   });
   // Ruby is decided per base-run/reading pair rather than by tag name: a kana
   // <rt> is spoken in place of the kanji it annotates, anything else keeps the
   // pre-#5539 behaviour of speaking the base and dropping the annotation.
-  return (node: Node): number => (isMutedRubyNode(node) ? NodeFilter.FILTER_REJECT : reject(node));
+  return (node: Node): number => {
+    if (isMutedRubyNode(node)) return NodeFilter.FILTER_REJECT;
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const el = node as HTMLElement;
+      if (
+        (el.localName === 'sup' ||
+          (el.localName === 'span' &&
+            (el.style?.verticalAlign === 'super' ||
+              el.matches('.sup,.superscript,.footnote-marker')))) &&
+        /^\s*[\[(]?[\d⁰¹²³⁴⁵⁶⁷⁸⁹*†‡§]+(?:\s*[,–-]\s*\d+)*[\])]?[\s]*$/.test(el.textContent ?? '')
+      ) {
+        const before = el.previousSibling?.textContent || '';
+        if (
+          !el.closest('math, .math, .katex, [role="math"]') &&
+          !/(?:\b(?:[a-zA-Z]|cm|km|mm|ft|in|mol|sin|cos|log|tan)|\d|\))$/.test(before)
+        )
+          return NodeFilter.FILTER_REJECT;
+      }
+    }
+    return reject(node);
+  };
 };

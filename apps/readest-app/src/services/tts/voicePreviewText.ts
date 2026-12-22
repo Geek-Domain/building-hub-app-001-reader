@@ -1,3 +1,4 @@
+import { createTTSNodeFilter } from './nodeFilter';
 import { READEST_VOICE_PREVIEW_MAX_CHARS } from '@/services/constants';
 import { estimateSentenceSeconds } from './ttsDuration';
 
@@ -120,13 +121,26 @@ const textFromBlock = (block: Element): string => {
   const doc = block.ownerDocument;
   const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_TEXT);
   walker.currentNode = block;
+  const reject = createTTSNodeFilter();
+  const hidden = new WeakMap<Element, boolean>();
+  const skipped = (el: Element | null): boolean => {
+    if (!el) return false;
+    if (!hidden.has(el))
+      hidden.set(el, reject(el) === NodeFilter.FILTER_REJECT || skipped(el.parentElement));
+    return hidden.get(el)!;
+  };
   let text = '';
   let lastBlock: Element | null = null;
   for (let node = walker.nextNode(); node && text.length < SCAN_CHARS; node = walker.nextNode()) {
     const content = node.textContent ?? '';
-    if (!content.trim()) continue;
+    if (!content.trim() || skipped(node.parentElement) || reject(node) === NodeFilter.FILTER_REJECT)
+      continue;
     const nodeBlock = closestBlock(node);
-    if (lastBlock && nodeBlock !== lastBlock) text += '\n';
+    if (lastBlock && nodeBlock !== lastBlock) {
+      if (lastBlock.matches('h1,h2,h3,h4,h5,h6,[role="heading"]') && !/[.!?。！？:]\s*$/.test(text))
+        text = text.trimEnd() + '.';
+      text += '\n';
+    }
     lastBlock = nodeBlock;
     text += content.replace(/\s+/g, ' ');
   }

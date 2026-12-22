@@ -65,7 +65,7 @@ import {
   type NarratedAudioChapter,
 } from './pairedAudiobook';
 import { SKIP_BACKWARD_SEC, SKIP_FORWARD_SEC } from '@/services/playback/playbackSource';
-import { DEFAULT_PARAGRAPH_GAP_SEC } from './gap';
+import { DEFAULT_PARAGRAPH_GAP_SEC, edgeBlockGap, isHeadingBlock } from './gap';
 import {
   stripInlineReadingAnnotations,
   stripInlineReadingAnnotationsFromSSML,
@@ -1309,14 +1309,17 @@ export class TTSController extends EventTarget {
   // Skipped entirely for a continuous timeline (recorded narration): the audio
   // for the next paragraph is the same recording playing on, so padding it adds
   // silence the narrator did not leave and pushes the highlight behind the voice.
-  async #delayParagraphGap(signal: AbortSignal): Promise<void> {
+  async #delayParagraphGap(signal: AbortSignal, heading = false): Promise<void> {
     const capabilities = this.ttsClient.getCapabilities();
     if (capabilities.continuousTimeline) return;
     // Already scheduled as silence on the client's own audio clock, with the
     // next paragraph's synthesis and decode running inside it. Sleeping here
     // too would play the pause twice and put that latency back on top (#5750).
     if (capabilities.scheduledGaps) return;
-    const ms = this.#paragraphGapSec * 1000;
+    const ms =
+      (isBuildingHub() && this.ttsClient === this.ttsEdgeClient
+        ? edgeBlockGap(this.#paragraphGapSec, heading)
+        : this.#paragraphGapSec) * 1000;
     if (ms <= 0 || signal.aborted) return;
     await new Promise<void>((resolve) => {
       const onAbort = () => {
@@ -1814,7 +1817,7 @@ export class TTSController extends EventTarget {
 
   async #preprocessSSML(ssml?: string) {
     if (!ssml) return;
-    ssml = normalizeSSMLForSpeech(ssml)
+    ssml = normalizeSSMLForSpeech(ssml, this.ttsTargetLang || this.ttsLang)
       .replace(/<emphasis[^>]*>([^<]+)<\/emphasis>/g, '$1')
       .replace(/[–—]/g, ',')
       .replace('<break/>', ' ')
@@ -1859,7 +1862,9 @@ export class TTSController extends EventTarget {
           resolve();
         });
 
-        ssml = await this.#preprocessSSML(await ssml);
+        const raw = await ssml;
+        const heading = !!raw && isHeadingBlock(raw);
+        ssml = await this.#preprocessSSML(raw);
         if (signal.aborted) return;
         if (!ssml) {
           resolve();
@@ -1973,7 +1978,7 @@ export class TTSController extends EventTarget {
         } else if (lastCode === 'end' && this.state === 'playing' && !oneTime) {
           this.#consecutiveSpeakErrors = 0;
           resolve();
-          await this.#delayParagraphGap(signal);
+          await this.#delayParagraphGap(signal, heading);
           if (signal.aborted) return;
           await this.forward(stepped, true);
         } else if (

@@ -50,3 +50,12 @@ const EMPHATIC_GAP_FACTOR = 2;
 
 export const gapAfterSentence = (gapSec: number, text: string): number =>
   EMPHATIC_END_RE.test(text) ? gapSec * EMPHATIC_GAP_FACTOR : gapSec;
+
+// Edge clips have silence trimmed. Keep rate scaling, respect a disabled gap,
+// and allow a section title twice as much breathing room as ordinary prose.
+export function edgeBlockGap(seconds: number, heading: boolean): number {
+  if (seconds <= 0) return 0;
+  return Math.max(seconds, Math.min(heading ? 1.3 : 0.75, seconds * (heading ? 3 : 1.5)));
+}
+export const isHeadingBlock = (ssml: string) =>
+  /<speak\b[^>]*\bdata-heading=["']true["']/.test(ssml);

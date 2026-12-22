@@ -695,3 +695,10 @@ describe('sentence segmentation', () => {
     ]);
   });
 });
+
+it('marks headings but keeps the following body separate', () => {
+  const doc = createHTMLDoc('<h2><em>New section</em></h2><p>First paragraph.</p>');
+  const tts = new TTS(doc, textWalker, ttsNodeFilter, highlight, 'sentence');
+  expect(tts.start()).toContain('data-heading="true"');
+  expect(tts.next()).not.toContain('data-heading');
+});

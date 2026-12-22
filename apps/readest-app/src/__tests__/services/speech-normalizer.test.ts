@@ -61,3 +61,37 @@ describe('speechNormalizer', () => {
     );
   });
 });
+
+describe('English pronunciation hints', () => {
+  it('expands saint names, including OCR spacing and agency possessives', () => {
+    expect(normalizeForSpeech("USAID's team flew to ST. Petersburg.", 'en-US')).toBe(
+      "U S Aid's team flew to Saint Petersburg.",
+    );
+    expect(normalizeForSpeech('USAid visited St . Louis and St.Petersburg.')).toBe(
+      'U S Aid visited Saint Louis and Saint Petersburg.',
+    );
+  });
+
+  it('leaves street addresses, ordinals, unknown words and other languages alone', () => {
+    const line = '1st St. Main St. The ST code and USAID2.';
+    expect(normalizeForSpeech(line)).toBe(line);
+    expect(normalizeForSpeech('St. Petersburg USAID', 'de-DE')).toBe('St. Petersburg USAID');
+  });
+
+  it('keeps SSML marks, language changes and structural boundaries intact', () => {
+    const input =
+      '<speak xml:lang="en"><mark name="USAID"/>St. <mark name="2"/>Petersburg and <lang xml:lang="fr">St. Louis USAID</lang> via USAID.</speak>';
+    expect(normalizeSSMLForSpeech(input, 'fr')).toBe(
+      input.replace('St.', 'Saint').replace('via USAID.', 'via U S Aid.'),
+    );
+    expect(normalizeSSMLForSpeech('<p>Main St.</p><p>Louis left.</p>')).toBe(
+      '<p>Main St.</p><p>Louis left.</p>',
+    );
+  });
+});
+
+it('drops Unicode note markers while preserving simple powers and units', () => {
+  expect(normalizeForSpeech('Builders¹ paid.² Keep x² and cm³.')).toBe(
+    'Builders paid. Keep x² and cm³.',
+  );
+});

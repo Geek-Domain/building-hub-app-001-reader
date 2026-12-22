@@ -1,3 +1,4 @@
+import { normalizeForSpeech } from './speechNormalizer';
 import { isBuildingHub } from '@/services/buildingHub';
 import { EdgeSpeechTTS } from '@/libs/edgeTTS';
 import { isTauriAppPlatform } from '@/services/environment';
@@ -152,7 +153,7 @@ const sleepWithAbort = (ms: number, signal: AbortSignal) =>
 // Retry transient Edge wss failures (e.g. intermittent HTTP 429 rate limits)
 // up to EDGE_PREVIEW_MAX_ATTEMPTS times before surfacing an error.
 const synthesizeEdge = async ({ voiceId, lang, text }: VoicePreview, signal: AbortSignal) => {
-  const payload = { lang, text, voice: voiceId, rate: 1, pitch: 1 };
+  const payload = { lang, text: normalizeForSpeech(text, lang), voice: voiceId, rate: 1, pitch: 1 };
   let lastError: unknown;
   for (let attempt = 1; attempt <= EDGE_PREVIEW_MAX_ATTEMPTS; attempt++) {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');

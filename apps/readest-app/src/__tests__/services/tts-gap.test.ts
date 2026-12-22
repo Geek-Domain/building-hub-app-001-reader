@@ -1,3 +1,4 @@
+import { edgeBlockGap, isHeadingBlock } from '@/services/tts/gap';
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
 
@@ -58,4 +59,12 @@ describe('gapAfterSentence', () => {
     expect(gapAfterSentence(0.15, '「行こう！」')).toBe(0.3);
     expect(gapAfterSentence(0.15, '"It was late."')).toBe(0.15);
   });
+});
+
+test('distinguishes prose, subheadings and disabled pauses', () => {
+  expect(edgeBlockGap(0.3, false)).toBeCloseTo(0.45);
+  expect(edgeBlockGap(0.3, true)).toBeCloseTo(0.9);
+  expect(edgeBlockGap(0, true)).toBe(0);
+  expect(isHeadingBlock('<speak data-heading="true">Title</speak>')).toBe(true);
+  expect(isHeadingBlock('<speak>data-heading="true"</speak>')).toBe(false);
 });

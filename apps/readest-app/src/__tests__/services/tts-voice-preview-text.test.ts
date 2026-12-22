@@ -44,7 +44,7 @@ describe('getPagePreviewText', () => {
       '<h2 id="h">Chapter One</h2><p>Short line. Another one here.</p>',
       '#h',
     );
-    expect(getPagePreviewText(range, 'en')).toBe('Chapter One Short line. Another one here.');
+    expect(getPagePreviewText(range, 'en')).toBe('Chapter One. Short line. Another one here.');
   });
 
   it('cuts a sentence longer than a preview at a word boundary', () => {
@@ -66,4 +66,12 @@ describe('getPagePreviewText', () => {
     expect(range.startContainer).toBe(doc);
     expect(getPagePreviewText(range, 'en')).toBeNull();
   });
+});
+
+it('ignores running matter and superscript references in page previews while preserving powers', () => {
+  const range = pageRange(
+    '<header><p id="a">Running header</p></header><h3>Results</h3><p>Builders<sup>2</sup> paid<span style="vertical-align:super">3</span> for x<sup>2</sup>.</p><footer>Page 10</footer>',
+    '#a',
+  );
+  expect(getPagePreviewText(range, 'en')).toBe('Results. Builders paid for x2.');
 });

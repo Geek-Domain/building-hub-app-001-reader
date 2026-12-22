@@ -1,3 +1,22 @@
+const isEnglish = (lang: string) => !lang || /^(?:en|eng|und)(?:[-_]|$)/i.test(lang);
+const saintName =
+  /^(?:Petersburg|Louis|Paul|John|George|Mary|James|Peter|Thomas|Andrew|Francis|Patrick|Joseph|Martin|Augustine|Helena|Lucia|Vincent|Charles|Michael|Anne|David|Bernard|Lawrence|Anthony|Mark|Matthew|Luke|Nicholas|Catherine|Clair|Denis|Peters|Albans|Ives|Kitts|Moritz|Petersburgh)\b/i;
+
+function spokenProse(text: string, lang: string, following = '') {
+  const prose = text.replace(
+    /([\p{L}]{3,}|[.!?,'”’"])[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?=$|[\s,.;:!?)”’])/gu,
+    (match, before: string) =>
+      /^(?:sin|cos|tan|log|mmol|mol|sec|deg)$/i.test(before) ? match : before,
+  );
+  if (!isEnglish(lang)) return prose;
+  return prose
+    .replace(/\bSt[ \t]*\.[ \t]*/gi, (token: string, offset: number) => {
+      const rest = prose.slice(offset + token.length);
+      if (!saintName.test(rest || following)) return token;
+      return 'Saint' + (rest || /\s$/.test(token) ? ' ' : '');
+    })
+    .replace(/\bUSAID\b/gi, 'U S Aid');
+}
 const MONTHS = new Map<string, string>([
   ['jan', 'January'],
   ['feb', 'February'],
@@ -78,9 +97,9 @@ function expandShortYear(startYear: string, endTwoDigit: string): string {
  * currencies, academic abbreviations, scoped Roman numerals, and dashes)
  * into natural spoken phrasing for offline and cloud TTS engines.
  */
-export function normalizeForSpeech(text: string): string {
+export function normalizeForSpeech(text: string, language = ''): string {
   if (typeof text !== 'string' || !text) return text;
-  let out = text;
+  let out = spokenProse(text, language);
 
   // 0. Strip bare website URLs so engines do not spell them out character-by-character.
   out = out.replace(/\b(?:https?:\/\/|www\.)[^\s<>"')\]]+/gi, ' ');
@@ -233,16 +252,31 @@ export function normalizeForSpeech(text: string): string {
  * preserving every XML tag (`<speak>`, `<mark .../>`, `<prosody>`, etc.)
  * and inter-tag boundary whitespace intact.
  */
-export function normalizeSSMLForSpeech(ssml: string): string {
+export function normalizeSSMLForSpeech(ssml: string, language = ''): string {
   if (typeof ssml !== 'string' || !ssml) return ssml;
-  return ssml
-    .split(/(<[^>]+>)/g)
-    .map((segment) => {
-      if (!segment || segment.startsWith('<')) return segment;
+  const parts = ssml.split(/(<[^>]+>)/g);
+  const languages = [language];
+  return parts
+    .map((segment, i) => {
+      if (segment.startsWith('<')) {
+        if (/^<\//.test(segment)) {
+          if (languages.length > 1) languages.pop();
+        } else if (/^<[\w:]/.test(segment) && !/\/>$/.test(segment)) {
+          languages.push(
+            /\b(?:xml:)?lang=["']([^"']+)["']/i.exec(segment)?.[1] ?? languages.at(-1)!,
+          );
+        }
+        return segment;
+      }
       if (!segment.trim()) return segment;
-      const leading = /^\s+/.exec(segment)?.[0] ?? '';
-      const trailing = /\s+$/.exec(segment)?.[0] ?? '';
-      const normalized = normalizeForSpeech(segment);
+      const lang = languages.at(-1)!;
+      const next = /^<mark\b[^>]*\/>$/i.test(parts[i + 1] || '')
+        ? (parts[i + 2] || '').trimStart()
+        : '';
+      const adjusted = spokenProse(segment, lang, next);
+      const leading = /^\s+/.exec(adjusted)?.[0] ?? '';
+      const trailing = /\s+$/.exec(adjusted)?.[0] ?? '';
+      const normalized = normalizeForSpeech(adjusted, lang);
       return normalized ? `${leading}${normalized}${trailing}` : leading || trailing;
     })
     .join('');

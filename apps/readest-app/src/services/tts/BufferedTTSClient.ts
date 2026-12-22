@@ -1,3 +1,4 @@
+import { isBuildingHub } from '@/services/buildingHub';
 import { NativeAudioPlayer } from './NativeAudioPlayer';
 import { TTSClient, TTSCapabilities, TTSMessageEvent } from './TTSClient';
 import { TTSWordBoundary } from '@/libs/edgeTTS';
@@ -10,7 +11,13 @@ import { groupProviderVoices } from './voiceGroups';
 import { alignBoundariesToSpeech, findBoundaryIndexAtTime } from './wordHighlight';
 import { applyEdgeFade, findSpeechBounds } from './pcm';
 import { timeStretch } from './timeStretch';
-import { DEFAULT_PARAGRAPH_GAP_SEC, DEFAULT_SENTENCE_GAP_SEC, gapAfterSentence } from './gap';
+import {
+  DEFAULT_PARAGRAPH_GAP_SEC,
+  DEFAULT_SENTENCE_GAP_SEC,
+  gapAfterSentence,
+  edgeBlockGap,
+  isHeadingBlock,
+} from './gap';
 import {
   calibrateVoiceRate,
   estimateSentenceSeconds,
@@ -112,6 +119,7 @@ export class BufferedTTSClient implements TTSClient {
   #pitch = 1.0;
   #sentenceGapSec = DEFAULT_SENTENCE_GAP_SEC;
   #paragraphGapSec = DEFAULT_PARAGRAPH_GAP_SEC;
+  #previousHeading = false;
 
   // iOS plays natively (app-process AVPlayer): audio in the app's own audio
   // session makes Now Playing, pause-slot retention, AirPods routing, and the
@@ -266,7 +274,12 @@ export class BufferedTTSClient implements TTSClient {
       // sample is the inter-paragraph pause. Scheduling it against the previous
       // session's end is what hides synthesis and decode inside the pause; when
       // they overrun it the player just starts as soon as it can (#5750).
-      { startAfterPreviousSec: this.#paragraphGapSec },
+      {
+        startAfterPreviousSec:
+          this.name === 'edge-tts' && isBuildingHub()
+            ? edgeBlockGap(this.#paragraphGapSec, this.#previousHeading)
+            : this.#paragraphGapSec,
+      },
     );
     this.#activeGeneration = generation;
     await this.#player.ensureContext();
@@ -306,6 +319,7 @@ export class BufferedTTSClient implements TTSClient {
             message: `Chunk skipped: ${event.markName}`,
           } as TTSMessageEvent;
         } else if (event.kind === 'session-end') {
+          this.#previousHeading = isHeadingBlock(ssml);
           yield { code: 'end', message: 'Speak finished' } as TTSMessageEvent;
           return;
         } else {
@@ -690,6 +704,7 @@ export class BufferedTTSClient implements TTSClient {
   async stop(handover = false) {
     // A handover (the next paragraph starting) keeps what was prepared for it.
     if (!handover) {
+      this.#previousHeading = false;
       this.#preparedChunks.clear();
       this.#playingParagraphKey = null;
     }
